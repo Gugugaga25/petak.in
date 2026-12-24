@@ -1,6 +1,6 @@
-# Standar Kode (`code-standards.md`)
+# Standar Kode (`context/code_standards.md`)
 
-Versi 3.0 · 24 Desember 2026 · Acuan: `PRD_HAITSAM.md` v3.0 & `architecture.md` v3.0
+Versi 3.0 · 24 Desember 2026 · Acuan: `context/project_overview.md` & `context/architecture.md`
 
 ## Umum
 
@@ -41,14 +41,14 @@ Versi 3.0 · 24 Desember 2026 · Acuan: `PRD_HAITSAM.md` v3.0 & `architecture.md
 ## Styling & Ekspor PDF (*Decision Brief*)
 
 - Gunakan kelas utilitas **Tailwind CSS**; hindari file CSS kustom di luar token tema global, impor CSS Leaflet, dan utilitas *scrollbar* ringan.
-- Gunakan token CSS custom properties yang diatur di `ui-context.md` (menyesuaikan hasil final tim UI/UX), tanpa kode *hex* statis di komponen UI—kecuali `color_hex` dinamis dari `SceneState`/`ScenePatch` dan palet terang khusus template PDF.
+- Gunakan token CSS custom properties yang diatur di `context/ui_context.md` (menyesuaikan hasil final tim UI/UX), tanpa kode *hex* statis di komponen UI—kecuali `color_hex` dinamis dari `SceneState`/`ScenePatch` dan palet terang khusus template PDF.
 - Batasi efek `backdrop-blur` agar laptop standar dengan GPU terintegrasi tetap stabil di **30–60 FPS** (NFR-01).
 - Selalu tampilkan *skeleton loader* saat pemuatan awal, *step loader* saat streaming SSE, label transparansi sumber data elevasi (`DEMNAS ~8 m (pra-olahan)` vs. `Copernicus GLO-90 / Open-Meteo`), badge `Skenario Validasi/Simulasi`, serta *disclaimer* *Decision Support*.
 - Template PDF di `frontend/components/brief/` wajib bertema **terang (*light mode*)**, ukuran **A4 Portrait (2 halaman)**, menggunakan **`@react-pdf/renderer`** (*fallback*: `react-to-print`), **tanpa** blok persetujuan atau kolom tanda tangan.
 
 ## Backend FastAPI, SSE & LangGraph (*Zero-GDAL Runtime*)
 
-- **Zero-GDAL di Produksi:** Jangan memasukkan `GDAL`, `Rasterio`, atau `GeoPandas` ke dalam `requirements.txt` maupun `Dockerfile` produksi. Pemrosesan raster DEMNAS dilakukan secara **offline** melalui `scripts/preprocess_demnas.py`.
+- **Zero-GDAL di Produksi:** Jangan memasukkan `GDAL`, `Rasterio`, atau `GeoPandas` ke dalam `backend/requirements.txt` maupun `backend/Dockerfile` produksi. Pemrosesan raster DEMNAS dilakukan secara **offline** melalui `scripts/preprocess_demnas.py`.
 - Gunakan *type hints* Python dan model ketat **Pydantic** (`extra="forbid"`) untuk setiap body request dan response; jangan pernah mengirim teks LLM mentah yang belum tervalidasi ke klien (NFR-03).
 - Jaga *route handler* FastAPI tetap tipis—delegasikan orkestrasi ke `backend/agent/` dan komputasi ke `backend/tools/`.
 - Ambil `clerk_user_id` **hanya** dari *claim* `sub` JWT Clerk yang sudah diverifikasi lewat JWKS yang di-*cache*. Jangan pernah mempercayai `clerk_user_id` dari JSON body request.

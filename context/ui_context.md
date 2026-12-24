@@ -1,6 +1,6 @@
-# Konteks UI (`ui-context.md`)
+# Konteks UI (`context/ui_context.md`)
 
-Versi 3.0 · 24 Desember 2026 · Acuan: `PRD_HAITSAM.md` v3.0, `architecture.md` v3.0, & `code-standards.md` v3.0
+Versi 3.0 · 24 Desember 2026 · Acuan: `context/project_overview.md`, `context/architecture.md`, & `context/code_standards.md`
 
 > **Status Desain (WIP — Menunggu Tim UI/UX):** Tema warna keseluruhan (apakah akhir nantinya *light mode* hangat seperti referensi mockup diorama 3D atau *dark mode*) dan tata letak pasti panel AI **masih dalam pengembangan oleh tim UI/UX Designer**. Satu-satunya komponen visual yang sudah **terkunci** adalah **gaya 3D lahan (*low-poly volumetric diorama*)**. Gunakan catatan *inline* `<!-- ADJUST: ... -->` sebagai penanda titik perubahan yang aman tanpa merusak kontrak data, alur Leaflet → 3D, atau performa WebGL.
 

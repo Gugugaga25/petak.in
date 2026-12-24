@@ -75,7 +75,7 @@
 
 Base URL: `/api/v1`
 
-Versi 1.1 · 22 Desember 2026 · Acuan: PRD v2.0 · Susunan dokumen mengikuti API Contracts BogorSehat
+Versi 1.1 · 22 Desember 2026 · Acuan: `context/project_overview.md` · Susunan dokumen mengikuti API Contracts BogorSehat
 
 Dokumen ini mengatur backend FastAPI dan format data yang dipakai frontend. Login dan logout ditangani Clerk.
 
@@ -406,4 +406,4 @@ Jika stream sudah terbuka, kegagalan dikirim sebagai event `error` dengan objek 
 
 - Fallback demo di frontend berbentuk `SceneResponse` dan `ScenePatch`; sesuaikan `base_revision` saat diterapkan.
 - Skor kesesuaian dan risiko dihitung kode Python; LLM hanya menulis narasi. Rumus belum ditentukan.
-- PRD belum punya tabel cuaca. Usulan: `weather_scenarios` (`id`, `farm_id`, `period`, `rainfall_level`, `notes`).
+- Skema spesifikasi saat ini belum memiliki tabel cuaca. Usulan: `weather_scenarios` (`id`, `farm_id`, `period`, `rainfall_level`, `notes`).
