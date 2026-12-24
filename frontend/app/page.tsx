@@ -105,7 +105,7 @@ export default function LandingPage() {
           </p>
 
           <Link
-            href="/workspace"
+            href="/sign-in?redirect=/workspace"
             className="group inline-flex items-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary)]/90 text-[var(--on-primary)] text-xs md:text-sm font-semibold px-6 py-3 rounded-full shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200"
           >
             <span>MASUK KE WORKSPACE</span>
