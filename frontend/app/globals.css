@@ -1,26 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-base: #DCE9C0;
+  --on-bg-base: #1D3209;
+  --surface: #FAFBF5;
+  --on-surface: #1D3209;
+  --surface-elevated: #EEF4DF;
+  --text-muted: #4E5914;
+  --primary: #31590B;
+  --on-primary: #FAFBF5;
+  --outline: #C2D4A3;
+  --warning: #E9A20D;
+  --error: #B65A1C;
+  --success: #31590B;
+  --crop-padi: #659B17;
+  --crop-cabai: #B65A1C;
+  --crop-jagung: #E9A20D;
+  --crop-kedelai: #9BA61F;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg-base: var(--bg-base);
+  --color-on-bg-base: var(--on-bg-base);
+  --color-surface: var(--surface);
+  --color-on-surface: var(--on-surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-text-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-outline: var(--outline);
+  --font-sans: var(--font-geist-sans), Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--surface);
+  color: var(--on-surface);
+  font-family: var(--font-sans);
 }
