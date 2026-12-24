@@ -1,63 +1,68 @@
-# Progress Tracker
+# Progress Tracker (`progress-tracker.md`)
 
-Update this file after every meaningful implementation
-change.
+Versi 3.0 · 24 Desember 2026 · Tenggat: **Sebelum 6 Januari 2027**
 
-## Current Phase
+## Status Saat Ini (*Current State*)
 
-- **In Progress — M1: Setup, Auth & Core 3D Scene (Dec 20–22, 2026)**
-- Overall Deadline: Before **January 6, 2027** (M5 buffer: Jan 1–5, 2027).
+* **Fase Aktif:** **Fase 1 (M1 Final + Kontrak Data & Skema SQL)** — Sinkronisasi seluruh dokumen spesifikasi (`PRD_HAITSAM.md` v3.0 + 6 file konteks v3.0) selesai pada 24 Desember 2026.
+* **Status Implementasi Kode:** Siap masuk ke tahap *coding* (Setup kontrak `scene.py`/`scene.ts`, migrasi PostGIS Supabase, Clerk `/sign-in` + *mockup* `/register`, dan fondasi FastAPI *Zero-GDAL*).
+* **Bloker / Ketergantungan Tim:** Desain visual & penempatan final panel AI masih dikerjakan oleh **UI/UX Designer**; aset *low-poly* `.glb` modular dikerjakan oleh **3D Designer**. Komponen logika dibangun terpisah agar tidak memblokir jadwal.
 
-## Current Goal
+## Peta Jalan & Milestone (24 Des 2026 – 5 Jan 2027)
 
-- Complete the remaining context file updates (`ui-context.md` and `ai-workflow-rules.md`), finish M1 scaffolding (Next.js + Clerk + Supabase + R3F), lock the `SceneResponse` / `ScenePatch` contract, and render the `10 × 10` 3D terrain mesh divided into 4 clickable zones (`Z-A`–`Z-D`).
+### Fase 1: Kontrak, Fondasi Data & Auth (24 – 26 Des 2026) — *[Sedang Berjalan]*
 
-## Completed
+* [x] Perbarui `PRD_HAITSAM.md` ke v3.0 (Final Scope MVP Post-Team Sync)
+* [x] Perbarui 6 file konteks ke v3.0 (`project-overview.md`, `architecture.md` + API Contracts, `code-standards.md`, `ai-workflow-rules.md`, `ui-context.md`, `progress-tracker.md`)
+* [x] Penyesuaian **ERD v3.0** (Supabase + PostGIS vektor, `soil_reference_grid`, `what_if_cache` terisolasi, *composite FK*)
+* [ ] Bekukan kontrak `backend/schemas/scene.py` dan `frontend/types/scene.ts` (`brief.ts`)
+* [ ] Jalankan migrasi SQL **Supabase PostGIS** (`001_init_postgis.sql`) termasuk RLS, *composite FK* `(farm_id, clerk_user_id)`, dan indeks GiST
+* [ ] Siapkan `scripts/preprocess_demnas.py` (*offline* lokal) serta `supabase/seed.sql` (**1 lahan demo *seeded*** DEMNAS ~8 m + `soil_reference_grid` + `agronomy_rules` + `market_trends`) & `reset_seed.sql`
+* [ ] Setup proyek Next.js + **Clerk** (`/sign-in` nyata, tanpa tombol *guest*) + halaman *mockup* **`/register`** (UI-only tanpa backend) + `frontend/middleware.ts`
+* [ ] Setup `frontend/lib/fallback/` (2–3 file **fallback JSON** tervalidasi Pydantic)
 
-- Analyzed core concept, risks, and mitigation strategies across `tech-league.md`, `tech-league-haitsam.md`, and `PRD_HAITSAM.md` (v2.0).
-- Locked product identity as **petak.in** with a ***Decision Support*** philosophy (no Rupiah cost, profit, yield, planting schedule, or BEP predictions).
-- Locked final technical architecture decisions:
-  - Real authentication via **Clerk** (`login`/`logout`/middleware, no guest bypass) + JWT verification in FastAPI.
-  - **Supabase (PostgreSQL)** with seeded master data, RLS, explicit `WHERE clerk_user_id` filtering, and `reset_seed.sql`.
-  - **SSE (`fetch` POST + `ReadableStream`)** with **two separate LangGraph workflows** (`analyze_graph.py` & `what_if_graph.py`).
-  - **Per-user isolated *What-If* cache** (L0 Zustand + L1 Supabase exact normalized, optional L2 intent signature) to save LLM tokens without cross-user leakage.
-  - **3-layer `Guardrail Input`**, **5 `Quick Prompts`**, deterministic Python scoring (`scoring.py`), and `warning_pin` thresholds (`medium` `#F59E0B` at `45–69`, `high` `#EF4444` at `70–100`).
-  - **`10 × 10` terrain zone split (`Z-A`–`Z-D`)** with camera presets (*Reset Kamera* / *Top-Down 2D-like*).
-  - **Decision Brief PDF export** via **`@react-pdf/renderer`** (A4 Portrait, 2 pages, light mode, on-demand WebGL snapshot, fallback: `react-to-print`).
-- Updated `project-overview.md` to v2.0 (**petak.in**).
-- Updated `architecture.md` to v2.0 (**petak.in**).
-- Updated `code-standards.md` to v2.0 (**petak.in**).
+### Fase 2: Peta Leaflet → 3D Bervolume & Core Agentic AI (27 – 30 Des 2026)
 
-## In Progress
+* [ ] Bangun **Dashboard Multi-Lahan** (`/dashboard`) — tampil 1 lahan *seeded*, kuota maks. **5 lahan/akun** (`409 Conflict` di backend), dan fitur hapus lahan (`ON DELETE CASCADE`)
+* [ ] Bangun halaman **Tambah Lahan Baru** (`/farms/new`): input **nama lahan + alamat** → *geocoding* (Nominatim submit / Photon) → **Leaflet 2D poligon 4 titik** (`ssr: false`)
+* [ ] Implementasikan endpoint backend `POST /farms`, `GET /farms`, `GET /farms/{farm_id}`, `DELETE /farms/{farm_id}` (simpan PostGIS + *lookup* otomatis `soil_reference_grid` + **Open-Meteo Elevation GLO-90** + *fallback* relief mikro)
+* [ ] Bangun generator **3D *Low-Poly* Volumetric Diorama** (`R3F`): *flat-shaded triangular mesh*, dinding samping **4 pita lapisan tanah**, tutup bawah, *Soil Layer Toggle*, slider *Depth Control*, **Reset Kamera**, **Tampilan Atas (2D-like)**, dan `<Html>` *warning pins*
+* [ ] Implementasikan filter **preset zona `1 / 2 / 3 / 4`** (`1x1`, `1x2`, `1x3`, `2x2`) dan pemilih **`selection_mode`** (`manual` 1–4 komoditas / `auto_suggest`)
+* [ ] Implementasikan `backend/tools/scoring.py` (deterministik, ambang `warning_pin` kuning `#F59E0B` & merah `#EF4444`) dan `backend/tools/guardrail.py` (3 lapis)
+* [ ] Bangun **`backend/agent/analyze_graph.py`** (SSE streaming `step`, `result`/`patch`, `final`, `error`)
+* [ ] Bangun **`backend/agent/what_if_graph.py`** + **`what_if_cache.py`** (L0 Zustand + L1 Supabase, opsional L2 *intent signature*, dukungan **`alternative_recommendations`** saat fokus 1 komoditas)
 
-- Updating the remaining context files (`ui-context.md` and `ai-workflow-rules.md`).
+### Fase 3: Integrasi UI Final, Aset 3D & Export PDF (31 Des 2026 – 2 Jan 2027)
 
-## Next Up
+* [ ] Pasang desain visual & tata letak panel final dari tim **UI/UX Designer** ke token `ui-context.md`
+* [ ] Pasang aset *low-poly* `.glb` modular dari tim **3D Designer** menggunakan `THREE.InstancedMesh`
+* [ ] Implementasikan **Quick Prompts dinamis** (menyesuaikan jumlah zona aktif & komoditas terpilih) serta tombol `Regenerate`
+* [ ] Bangun modal & template **Decision Brief PDF** via **`@react-pdf/renderer`** (A4 Portrait 2 halaman *light mode*, *snapshot* WebGL *on-demand*, tanpa blok persetujuan/tanda tangan)
+* [ ] Tambahkan label transparansi sumber data (`DEMNAS ~8 m (pra-olahan)` vs. `Copernicus GLO-90 / Open-Meteo`) dan *disclaimer* *Decision Support*
 
-1. Update `ui-context.md` (dark-only Bento Grid tokens, `/sign-in` Clerk styling, Top Bar `petak.in` + simulation badge + `<UserButton />`, camera preset buttons, *Quick Prompts*, *Kenapa Zona Ini?* non-financial metrics, and *Decision Brief* PDF modal).
-2. Update `ai-workflow-rules.md` (include Clerk/Supabase boundaries, protected `middleware.ts` & seed/fallback files, FR-01–FR-08 & NFR-06 checks).
-3. Scaffold monorepo directories (`frontend/`, `backend/`, `supabase/`).
-4. Set up **Clerk** (`/sign-in`, `middleware.ts`) and **Supabase** schema migrations, RLS policies, `seed.sql`, and `reset_seed.sql`.
-5. Lock the single-source-of-truth contract in `backend/schemas/scene.py` and `frontend/types/scene.ts` (plus `frontend/types/brief.ts`).
-6. Build M1 3D viewport: `10 × 10` terrain mesh with 4 clickable zones (`Z-A`–`Z-D`), spatial layers, and camera presets (*Reset Kamera* / *Top-Down 2D-like*).
+### Fase 4: Pengujian, Stabilisasi & Persiapan Demo (3 – 5 Jan 2027)
 
-## Open Questions
+* [ ] **Uji Isolasi Multi-User & Multi-Lahan (`ISO-01` s.d. `ISO-04`):** pastikan data & cache User A/Lahan A tidak pernah bocor ke User B/Lahan B, dan `resetStore()` membersihkan cache L0 saat *logout*
+* [ ] **Uji Performa 3D:** pastikan stabil **30–60 FPS** di laptop desktop standar
+* [ ] **Uji Ketahanan Demo:** uji *Guardrail* 3 lapis (`OFF_TOPIC`, prediksi finansial), *cache hit* 0 token (`< 1 detik`), serta *fallback* JSON saat LLM *timeout*
+* [ ] *Deployment* produksi: **Vercel** (Frontend) + **Docker FastAPI *Zero-GDAL*** (Railway/Render/HF Spaces)
+* [ ] Jalankan `supabase/reset_seed.sql` untuk merapikan data akun demo, finalisasi *pitch deck*, dan rekam video cadangan demo sebelum **6 Januari 2027**
 
-- **L2 Intent Cache Priority:** Implement optional L2 intent-signature caching inside M3 if time permits after L0 + L1 exact caching is verified, or defer L2 to post-MVP?
-- **Exact Seeded Commodities & Reference Period:** Confirm the exact historical reference period string and market trend notes stored in `supabase/seed.sql` for the demo farm.
-- **Demo Account Provisioning:** Confirm whether 1 or 2 seeded Clerk demo accounts will be prepared for testing cross-user cache isolation (`ISO-01`–`ISO-04`).
+## Log Keputusan Arsitektur (*Decision Log*)
 
-## Architecture Decisions
+| Tanggal | Keputusan | Alasan |
+| --- | --- | --- |
+| 24 Des 2026 | **Registrasi `/register` = Mockup UI saja**, autentikasi riil hanya **Login (Clerk)** | Memangkas risiko & beban backend manajemen akun baru menjelang tenggat 6 Jan 2027. |
+| 24 Des 2026 | **PDF murni *Decision Brief*** (tanpa blok *Approval Sign-Off* / tanda tangan) | Fokus produk adalah sintesis data pendukung keputusan, bukan sistem persetujuan administratif. |
+| 24 Des 2026 | **Multi-lahan maks. 5 lahan/akun** (diawali 1 lahan *seeded*) | Menunjukkan skalabilitas untuk badan usaha pertanian dengan tetap menjaga batas demo yang aman. |
+| 24 Des 2026 | **Arsitektur GIS *Hybrid Zero-GDAL*** (*DEMNAS offline* untuk *seed* + *Open-Meteo GLO-90* JSON untuk lahan baru) | Menghindari bengkak/error *build* Docker `GDAL`/`Rasterio` dan keterbatasan `postgis_raster` di Supabase. |
+| 24 Des 2026 | **Profil tanah otomatis dari `soil_reference_grid` (PostGIS)** | Pengguna cukup input nama & alamat; menghindari risiko API publik SoilGrids REST yang sedang *paused*. |
+| 24 Des 2026 | **Preset zona `1 / 2 / 3 / 4`** & **fokus `1–4` komoditas / `auto_suggest`** | Fleksibel untuk bisnis tunggal maupun multi-komoditas tanpa kompleksitas poligon zona bebas. |
+| 24 Des 2026 | **What-If boleh menyarankan alternatif** dari katalog 4 saat fokus 1 komoditas | Memberi nilai *Decision Support* nyata ketika komoditas utama terkendala iklim/risiko. |
+| 24 Des 2026 | **Cuaca & harga pasar tetap *baseline* musiman + *mock/seeded*** | Tidak melanggar batasan non-finansial (tanpa Rupiah, modal, profit, atau BEP). |
 
-- **Real Login (Clerk) Without Guest Button:** Protect private farm data and planning history using real Clerk auth (`login`/`logout`/middleware); judges use seeded demo credentials listed in submission docs.
-- **Supabase (PostgreSQL) Seeded + Isolated Master Data:** Replace local-only JSON with Supabase for `farms`, `zones`, `market_trends`, `agronomy_rules`, and isolated `what_if_cache` / `saved_scenarios`. Include `reset_seed.sql` and 2–3 frontend fallback JSON snapshots for demo resilience.
-- **Decision Support (No Financial Prediction):** Remove Rupiah modal, profit, yield, planting schedule, and BEP calculations. Focus strictly on `market_trend`, `demand_level`, `suitability_score` (0–100), `risk_score` (0–100), and `warning_pin` severity.
-- **SSE Over WebSocket + 2 LangGraph Files:** Use `fetch()` POST + `ReadableStream` SSE (so `Authorization: Bearer <clerk_jwt>` and JSON bodies work cleanly) driving `analyze_graph.py` and `what_if_graph.py` with a 12-second timeout.
-- **Strict Per-User *What-If* Caching (L0/L1):** Key cache entries by `clerk_user_id` (from verified JWT `sub`), `farm_id`, `dataset_version`, `base_state_hash`, and normalized prompt / `quick_prompt_id`. Check L1 before `input_guardrail` to guarantee 0 tokens on repeat prompts without cross-user leakage.
-- **Client-Side PDF Decision Brief (`@react-pdf/renderer`):** Export A4 Portrait 2-page light-mode PDFs with on-demand WebGL snapshots (`preserveDrawingBuffer: false`) for print and field coordination (`react-to-print` kept as emergency fallback).
+## Pertanyaan Terbuka (*Open Questions*)
 
-## Session Notes
-
-- **Date:** December 22, 2026 (12:15 WIB) — Final day of the M1 window (Dec 20–22, 2026).
-- **Progress:** 4 of 6 context files are now updated to **petak.in** v2.0 (`project-overview.md`, `architecture.md`, `code-standards.md`, `progress-tracker.md`).
-- **Next Action:** Update `ui-context.md` and `ai-workflow-rules.md`, then move directly into M1 repository setup (Clerk, Supabase, and core 3D terrain mesh).
+* [ ] **Prioritas Cache L2 (`intent_signature`):** Apakah cukup mengunci **L0 + L1 exact match** di Fase 2 terlebih dahulu, lalu mengaktifkan L2 di Fase 3 jika waktu tersisa?
+* [ ] **Detail Desain Final UI/UX:** Menunggu penyerahan tema warna final (*light* vs. *dark*) dan posisi panel *drawer* AI dari tim UI/UX Designer.
+* [ ] **Wilayah Sampel `seed.sql`:** Mengunci koordinat 1 wilayah pertanian demo spesifik (mis. dataran menengah Banten / Jawa Barat) untuk dipotong dari file GeoTIFF DEMNAS lokal via `scripts/preprocess_demnas.py`.
