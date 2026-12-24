@@ -30,7 +30,7 @@ export default function SmoothScrollProvider({
         lerp: 0.085,
         duration: 1.15,
         smoothWheel: true,
-        anchors: true,
+        anchors: { offset: -24, duration: 1.15 },
         allowNestedScroll: 'smooth',
         autoRaf: true,
         stopInertiaOnNavigate: true,
