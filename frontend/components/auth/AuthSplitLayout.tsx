@@ -24,6 +24,16 @@ interface AuthSplitLayoutProps {
   initialMode?: 'login' | 'register';
 }
 
+const TOP_RIGHT_CONTOURS = Array.from({ length: 12 }, (_, i) => {
+  const d = i * 13;
+  return `M ${(26 + d * 1.15).toFixed(1)} -10 C ${(12 + d * 1.12).toFixed(1)} ${(68 - d * 0.15).toFixed(1)}, ${(84 + d * 1.05).toFixed(1)} ${(104 - d * 0.25).toFixed(1)}, ${(148 + d * 0.96).toFixed(1)} ${(142 - d * 0.45).toFixed(1)} C ${(204 + d * 0.88).toFixed(1)} ${(176 - d * 0.62).toFixed(1)}, ${(228 + d * 0.78).toFixed(1)} ${(248 - d * 0.88).toFixed(1)}, ${(294 + d * 0.62).toFixed(1)} ${(286 - d * 1.05).toFixed(1)} C ${(330 + d * 0.45).toFixed(1)} ${(306 - d * 1.12).toFixed(1)}, ${(362 + d * 0.22).toFixed(1)} ${(316 - d * 1.15).toFixed(1)}, 392 ${(318 - d * 1.18).toFixed(1)}`;
+});
+
+const BOTTOM_LEFT_CONTOURS = Array.from({ length: 12 }, (_, i) => {
+  const d = i * 13;
+  return `M -12 ${(36 + d * 1.16).toFixed(1)} C ${(46 - d * 0.35).toFixed(1)} ${(32 + d * 1.14).toFixed(1)}, ${(84 - d * 0.48).toFixed(1)} ${(84 + d * 1.04).toFixed(1)}, ${(120 - d * 0.56).toFixed(1)} ${(144 + d * 0.94).toFixed(1)} C ${(152 - d * 0.62).toFixed(1)} ${(198 + d * 0.84).toFixed(1)}, ${(224 - d * 0.78).toFixed(1)} ${(214 + d * 0.74).toFixed(1)}, ${(268 - d * 0.88).toFixed(1)} ${(266 + d * 0.58).toFixed(1)} C ${(296 - d * 0.96).toFixed(1)} ${(298 + d * 0.42).toFixed(1)}, ${(312 - d * 1.02).toFixed(1)} ${(336 + d * 0.22).toFixed(1)}, ${(314 - d * 1.08).toFixed(1)} 372`;
+});
+
 export default function AuthSplitLayout({ initialMode = 'register' }: AuthSplitLayoutProps) {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [showPassword, setShowPassword] = useState(false);
@@ -74,6 +84,42 @@ export default function AuthSplitLayout({ initialMode = 'register' }: AuthSplitL
             backgroundSize: '48px 48px',
           }}
         />
+
+        {/* Garis Kontur Gelombang Topografi — Sudut Kanan Atas */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 380 360"
+          fill="none"
+          className="absolute -top-2 -right-2 w-[54%] max-w-[360px] h-auto pointer-events-none select-none opacity-65"
+        >
+          {TOP_RIGHT_CONTOURS.map((d, idx) => (
+            <path
+              key={idx}
+              d={d}
+              stroke="#A3B98E"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
+          ))}
+        </svg>
+
+        {/* Garis Kontur Gelombang Topografi — Sudut Kiri Bawah */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 380 360"
+          fill="none"
+          className="absolute -bottom-2 -left-2 w-[52%] max-w-[350px] h-auto pointer-events-none select-none opacity-65"
+        >
+          {BOTTOM_LEFT_CONTOURS.map((d, idx) => (
+            <path
+              key={idx}
+              d={d}
+              stroke="#A3B98E"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
+          ))}
+        </svg>
 
         {/* Brand & Copy */}
         <div className="relative z-10 max-w-lg shrink-0">
@@ -128,201 +174,201 @@ export default function AuthSplitLayout({ initialMode = 'register' }: AuthSplitL
       </div>
 
       {/* ================= PANEL KANAN (Form Auth) ================= */}
-        <div
-          ref={rightPanelRef}
-          className="w-full min-h-screen lg:min-h-0 lg:h-screen lg:overflow-y-auto bg-[#F8F8F4]"
-        >
-          <div className="min-h-screen lg:min-h-full flex items-center justify-center px-6 py-10 sm:px-10 sm:py-12">
-            <div className="w-full max-w-[440px]">
-              {/* Tombol Kembali ke Beranda */}
-              <div className="mb-6">
-                <Link
-                  href="/"
-                  className="group inline-flex items-center gap-1.5 rounded-full bg-[#EAEFE4]/80 hover:bg-[#DFE7D6] border border-[#DCE2D7] px-3.5 py-1.5 text-xs font-medium text-[#3B4A33] hover:text-[#1F241D] transition-all duration-200 active:scale-[0.98]"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5 text-[#325711] transition-transform duration-200 group-hover:-translate-x-0.5" />
-                  <span>Kembali ke Beranda</span>
-                </Link>
-              </div>
-
-              {/* Header Mini */}
-              <div className="flex items-center gap-2 text-sm mb-3">
-                <span className="inline-flex items-center gap-1.5 font-bold text-[#1F241D]">
-                  <img
-                    src="/logo%20petak.in.svg"
-                    alt="Logo Petak.in"
-                    className="h-5 w-auto shrink-0 object-contain"
-                  />
-                  Petak.in
-                </span>
-                <span className="text-[#8E9887]">•</span>
-                  <span key={`badge-${mode}`} className="font-medium text-[#4B5445] animate-auth-fade-slide">
-                    {isRegister ? 'Registrasi Akun' : 'Masuk ke Workspace'}
-                  </span>
-              </div>
-
-              <h2 className="text-[26px] font-bold tracking-tight text-[#1F241D]">
-                Selamat Datang di Petak.in
-              </h2>
-                <p
-                  key={`subtitle-${mode}`}
-                  className="mt-1.5 text-sm text-[#5F6859] leading-relaxed animate-auth-fade-slide"
-                >
-                  {isRegister
-                    ? 'Mulai petakan lahan, pantau tren pasar, dan optimalkan rencana tanam Anda.'
-                    : 'Masuk ke workspace Anda untuk melanjutkan pemantauan lahan dan simulasi pasar'}
-                </p>
-
-                {/* Toggle Tab Daftar / Masuk */}
-                  <div className="mt-7 p-1 rounded-xl bg-[#EAEFE4] relative grid grid-cols-2">
-                    <div
-                      aria-hidden="true"
-                      className={`absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-[#325711] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${isRegister ? 'translate-x-0' : 'translate-x-full'
-                        }`}
-                    />
-                    <button
-                      type="button"
-                onClick={() => handleModeChange('register')}
-                      aria-pressed={isRegister}
-                      className={`relative z-10 py-2.5 text-sm font-semibold rounded-lg transition-colors duration-300 cursor-pointer ${isRegister ? 'text-white' : 'text-[#4E5A47] hover:text-[#1F241D]'
-                        }`}
+            <div
+              ref={rightPanelRef}
+              className="w-full min-h-screen lg:min-h-0 lg:h-screen lg:overflow-y-auto bg-[#F8F8F4]"
+            >
+              <div className="min-h-screen lg:min-h-full flex items-center justify-center px-6 py-10 sm:px-10 sm:py-12">
+                <div className="w-full max-w-[440px]">
+                  {/* Tombol Kembali ke Beranda */}
+                  <div className="mb-6">
+                    <Link
+                      href="/"
+                      className="group inline-flex items-center gap-1.5 rounded-full bg-[#EAEFE4]/80 hover:bg-[#DFE7D6] border border-[#DCE2D7] px-3.5 py-1.5 text-xs font-medium text-[#3B4A33] hover:text-[#1F241D] transition-all duration-200 active:scale-[0.98]"
                     >
-                      Daftar Akun Baru
-                    </button>
-                    <button
-                      type="button"
-                onClick={() => handleModeChange('login')}
+                      <ArrowLeft className="w-3.5 h-3.5 text-[#325711] transition-transform duration-200 group-hover:-translate-x-0.5" />
+                      <span>Kembali ke Beranda</span>
+                    </Link>
+                  </div>
+
+                  {/* Header Mini */}
+                  <div className="flex items-center gap-2 text-sm mb-3">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-[#1F241D]">
+                      <img
+                        src="/logo%20petak.in.svg"
+                        alt="Logo Petak.in"
+                        className="h-5 w-auto shrink-0 object-contain"
+                      />
+                      Petak.in
+                    </span>
+                    <span className="text-[#8E9887]">•</span>
+                    <span key={`badge-${mode}`} className="font-medium text-[#4B5445] animate-auth-fade-slide">
+                      {isRegister ? 'Registrasi Akun' : 'Masuk ke Workspace'}
+                    </span>
+                  </div>
+
+                  <h2 className="text-[26px] font-bold tracking-tight text-[#1F241D]">
+                    Selamat Datang di Petak.in
+                  </h2>
+                  <p
+                    key={`subtitle-${mode}`}
+                    className="mt-1.5 text-sm text-[#5F6859] leading-relaxed animate-auth-fade-slide"
+                  >
+                    {isRegister
+                      ? 'Mulai petakan lahan, pantau tren pasar, dan optimalkan rencana tanam Anda.'
+                      : 'Masuk ke workspace Anda untuk melanjutkan pemantauan lahan dan simulasi pasar'}
+                  </p>
+
+                      {/* Toggle Tab Daftar / Masuk */}
+            <div className="mt-7 p-1 rounded-full bg-[#EAEFE4] relative grid grid-cols-2">
+                      <div
+                        aria-hidden="true"
+                        className={`absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#325711] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${isRegister ? 'translate-x-0' : 'translate-x-full'
+                          }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleModeChange('register')}
+                        aria-pressed={isRegister}
+                        className={`relative z-10 py-2.5 text-sm font-semibold rounded-full transition-colors duration-300 cursor-pointer ${isRegister ? 'text-white' : 'text-[#4E5A47] hover:text-[#1F241D]'
+                          }`}
+                      >
+                        Daftar Akun Baru
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleModeChange('login')}
                       aria-pressed={!isRegister}
-                      className={`relative z-10 py-2.5 text-sm font-semibold rounded-lg transition-colors duration-300 cursor-pointer ${!isRegister ? 'text-white' : 'text-[#4E5A47] hover:text-[#1F241D]'
+                      className={`relative z-10 py-2.5 text-sm font-semibold rounded-full transition-colors duration-300 cursor-pointer ${!isRegister ? 'text-white' : 'text-[#4E5A47] hover:text-[#1F241D]'
                         }`}
-                    >
+              >
                       Masuk
                     </button>
                   </div>
 
                   {/* Form */}
-                          <form onSubmit={handleSubmit} className="mt-6">
-                            {/* Field khusus Register: Nama Lengkap / Nama Koperasi */}
-                            <div
-                              aria-hidden={!isRegister}
-                              className={`grid transition-[grid-template-rows,opacity,transform] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${isRegister
-                                  ? 'grid-rows-[1fr] opacity-100 translate-y-0'
-                                  : 'grid-rows-[0fr] opacity-0 -translate-y-2 pointer-events-none'
-                                }`}
-                            >
-                              <div className="overflow-hidden">
-                                <div className="px-0.5 pt-0.5 pb-4">
-                                  <label className="block text-xs font-semibold text-[#2E3629] mb-1.5">
-                                    Nama Lengkap / Nama Koperasi
-                                  </label>
-                                  <div className="relative">
-                                    <User className="w-4 h-4 text-[#7F8978] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                                    <input
-                                      type="text"
-                                      required={isRegister}
-                                      disabled={!isRegister}
-                                      tabIndex={isRegister ? 0 : -1}
-                                      placeholder="cth: Koperasi Tani Mekar Jaya / Ahmad Setiawan"
-                                      className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-[#DCE2D7] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#325711]/30 focus:border-[#325711] placeholder:text-[#98A192] transition-colors"
-                                    />
-                                  </div>
-                                </div>
+                  <form onSubmit={handleSubmit} className="mt-6">
+                    {/* Field khusus Register: Nama Lengkap / Nama Koperasi */}
+                    <div
+                      aria-hidden={!isRegister}
+                      className={`grid transition-[grid-template-rows,opacity,transform] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${isRegister
+                          ? 'grid-rows-[1fr] opacity-100 translate-y-0'
+                          : 'grid-rows-[0fr] opacity-0 -translate-y-2 pointer-events-none'
+                        }`}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="px-0.5 pt-0.5 pb-4">
+                          <label className="block text-xs font-semibold text-[#2E3629] mb-1.5">
+                            Nama Lengkap / Nama Koperasi
+                          </label>
+                          <div className="relative">
+                            <User className="w-4 h-4 text-[#7F8978] absolute left-4 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              required={isRegister}
+                              disabled={!isRegister}
+                              tabIndex={isRegister ? 0 : -1}
+                              placeholder="cth: Koperasi Tani Mekar Jaya / Ahmad Setiawan"
+                              className="w-full pl-11 pr-4 py-2.5 text-sm bg-white border border-[#DCE2D7] rounded-full focus:outline-none focus:ring-2 focus:ring-[#325711]/30 focus:border-[#325711] placeholder:text-[#98A192] transition-colors"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                      {/* Field Alamat Email */}
+                      <div className="px-0.5 pb-4">
+                        <label className="block text-xs font-semibold text-[#2E3629] mb-1.5">
+                          Alamat Email
+                        </label>
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-[#7F8978] absolute left-4 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="email"
+                            required
+                            placeholder={
+                              isRegister ? 'cth: mekarjaya@gmail.com' : 'budisantoso@gmail.com'
+                            }
+                            className="w-full pl-11 pr-4 py-2.5 text-sm bg-white border border-[#DCE2D7] rounded-full focus:outline-none focus:ring-2 focus:ring-[#325711]/30 focus:border-[#325711] placeholder:text-[#98A192] transition-colors"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Field khusus Register: Nomor WhatsApp / Telepon */}
+                      <div
+                        aria-hidden={!isRegister}
+                        className={`grid transition-[grid-template-rows,opacity,transform] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${isRegister
+                            ? 'grid-rows-[1fr] opacity-100 translate-y-0'
+                            : 'grid-rows-[0fr] opacity-0 -translate-y-2 pointer-events-none'
+                          }`}
+                      >
+                        <div className="overflow-hidden">
+                          <div className="px-0.5 pt-0.5 pb-4">
+                            <label className="block text-xs font-semibold text-[#2E3629] mb-1.5">
+                              Nomor WhatsApp / Telepon
+                            </label>
+                            <div className="flex rounded-full border border-[#DCE2D7] bg-white overflow-hidden focus-within:ring-2 focus-within:ring-[#325711]/30 focus-within:border-[#325711] transition-colors">
+                              <div className="flex items-center gap-1.5 pl-4 pr-3 bg-[#F6F8F3] border-r border-[#DCE2D7] text-sm font-medium text-[#2E3629]">
+                                <Phone className="w-3.5 h-3.5 text-[#7F8978]" />
+                                <span>+62</span>
                               </div>
+                              <input
+                                type="tel"
+                                required={isRegister}
+                                disabled={!isRegister}
+                                tabIndex={isRegister ? 0 : -1}
+                                placeholder="cth: 81234567890"
+                                className="w-full px-3.5 pr-4 py-2.5 text-sm focus:outline-none placeholder:text-[#98A192]"
+                              />
                             </div>
+                          </div>
+                        </div>
+                      </div>
 
-                              {/* Field Alamat Email */}
-                              <div className="px-0.5 pb-4">
-                                <label className="block text-xs font-semibold text-[#2E3629] mb-1.5">
-                                  Alamat Email
-                                </label>
-                                <div className="relative">
-                                  <Mail className="w-4 h-4 text-[#7F8978] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                                  <input
-                                    type="email"
-                                    required
-                                    placeholder={
-                                      isRegister ? 'cth: mekarjaya@gmail.com' : 'budisantoso@gmail.com'
-                                    }
-                                    className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-[#DCE2D7] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#325711]/30 focus:border-[#325711] placeholder:text-[#98A192] transition-colors"
-                                  />
-                                </div>
-                              </div>
+                      {/* Field Kata Sandi */}
+                      <div className="px-0.5 pb-4">
+                        <label className="block text-xs font-semibold text-[#2E3629] mb-1.5">
+                          Kata Sandi
+                        </label>
+                        <div className="relative">
+                          <Lock className="w-4 h-4 text-[#7F8978] absolute left-4 top-1/2 -translate-y-1/2" />
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            minLength={isRegister ? 8 : undefined}
+                            placeholder="••••••••••••"
+                            className="w-full pl-11 pr-11 py-2.5 text-sm bg-white border border-[#DCE2D7] rounded-full focus:outline-none focus:ring-2 focus:ring-[#325711]/30 focus:border-[#325711] placeholder:text-[#98A192] transition-colors"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#7F8978] hover:text-[#2E3629] transition-colors cursor-pointer"
+                            aria-label="Toggle password visibility"
+                          >
+                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                        <div
+                          aria-hidden={!isRegister}
+                          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${isRegister ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                            }`}
+                        >
+                          <div className="overflow-hidden">
+                            <p className="pt-1.5 pl-1 text-[11px] text-[#6A7463]">
+                              Minimal 8 karakter, kombinasi huruf dan angka
+                            </p>
+                          </div>
+                        </div>
+                      </div>
 
-                                      {/* Field khusus Register: Nomor WhatsApp / Telepon */}
-                                      <div
-                                        aria-hidden={!isRegister}
-                                        className={`grid transition-[grid-template-rows,opacity,transform] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${isRegister
-                                            ? 'grid-rows-[1fr] opacity-100 translate-y-0'
-                                            : 'grid-rows-[0fr] opacity-0 -translate-y-2 pointer-events-none'
-                                          }`}
-                                      >
-                                        <div className="overflow-hidden">
-                                          <div className="px-0.5 pt-0.5 pb-4">
-                                            <label className="block text-xs font-semibold text-[#2E3629] mb-1.5">
-                                              Nomor WhatsApp / Telepon
-                                            </label>
-                                            <div className="flex rounded-lg border border-[#DCE2D7] bg-white overflow-hidden focus-within:ring-2 focus-within:ring-[#325711]/30 focus-within:border-[#325711] transition-colors">
-                                              <div className="flex items-center gap-1.5 px-3 bg-[#F6F8F3] border-r border-[#DCE2D7] text-sm font-medium text-[#2E3629]">
-                                                <Phone className="w-3.5 h-3.5 text-[#7F8978]" />
-                                                <span>+62</span>
-                                              </div>
-                                              <input
-                                                type="tel"
-                                                required={isRegister}
-                                                disabled={!isRegister}
-                                                tabIndex={isRegister ? 0 : -1}
-                                                placeholder="cth: 81234567890"
-                                                className="w-full px-3.5 py-2.5 text-sm focus:outline-none placeholder:text-[#98A192]"
-                                              />
-                                            </div>
-                                          </div>
-                                        </div>
-                                      </div>
-
-                                        {/* Field Kata Sandi */}
-                                        <div className="px-0.5 pb-4">
-                                          <label className="block text-xs font-semibold text-[#2E3629] mb-1.5">
-                                            Kata Sandi
-                                          </label>
-                                          <div className="relative">
-                                            <Lock className="w-4 h-4 text-[#7F8978] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                                            <input
-                                              type={showPassword ? 'text' : 'password'}
-                                              required
-                                              minLength={isRegister ? 8 : undefined}
-                                              placeholder="••••••••••••"
-                                              className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-[#DCE2D7] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#325711]/30 focus:border-[#325711] placeholder:text-[#98A192] transition-colors"
-                                            />
-                                            <button
-                                              type="button"
-                                              onClick={() => setShowPassword(!showPassword)}
-                                              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7F8978] hover:text-[#2E3629] transition-colors cursor-pointer"
-                                              aria-label="Toggle password visibility"
-                                            >
-                                              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                            </button>
-                                          </div>
-                                          <div
-                                            aria-hidden={!isRegister}
-                                            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${isRegister ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                                              }`}
-                                          >
-                                            <div className="overflow-hidden">
-                                              <p className="pt-1.5 text-[11px] text-[#6A7463]">
-                                                Minimal 8 karakter, kombinasi huruf dan angka
-                                              </p>
-                                            </div>
-                                          </div>
-                                        </div>
-
-                                        {/* Checkbox Terms / Remember Me */}
-                                              <div key={`checkbox-${mode}`} className="px-0.5 pb-4 animate-auth-fade-slide">
-                                                {isRegister ? (
+                          {/* Checkbox Terms / Remember Me */ }
+                          < div key={`checkbox-${mode}`} className="px-0.5 pb-4 animate-auth-fade-slide">
+                        {isRegister ? (
                   <label className="flex items-start gap-2.5 cursor-pointer select-none pt-1">
                     <button
                       type="button"
                       onClick={() => setAgreed(!agreed)}
-                      className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center border transition-colors shrink-0 cursor-pointer ${
+                      className={`mt-0.5 w-4 h-4 rounded-full flex items-center justify-center border transition-colors shrink-0 cursor-pointer ${
                         agreed
                           ? 'bg-[#325711] border-[#325711] text-white'
                           : 'bg-white border-[#C7CFC1]'
@@ -335,110 +381,110 @@ export default function AuthSplitLayout({ initialMode = 'register' }: AuthSplitL
                       Petak.in
                     </span>
                   </label>
-                                              ) : (
-                                              <div className="flex items-center justify-between pt-1">
-                                                <label className="flex items-center gap-2 cursor-pointer select-none">
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => setRememberMe(!rememberMe)}
-                                                    className={`w-4 h-4 rounded flex items-center justify-center border transition-colors cursor-pointer ${rememberMe
-                                                        ? 'bg-[#325711] border-[#325711] text-white'
-                                                        : 'bg-white border-[#C7CFC1]'
-                                                      }`}
-                                                  >
-                                                    {rememberMe && <Check className="w-3 h-3 stroke-[3]" />}
-                                                  </button>
-                                                  <span className="text-xs font-medium text-[#4F5949]">Ingat Saya</span>
-                                                </label>
-                                                <a
-                                                  href="/forgot-password"
-                                                  className="text-xs font-medium text-[#325711] underline underline-offset-2 hover:text-[#24400B]"
-                                                >
-                                                  Lupa kata sandi?
-                                                </a>
-                                              </div>
+                ) : (
+                  <div className="flex items-center justify-between pt-1">
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <button
+                        type="button"
+                        onClick={() => setRememberMe(!rememberMe)}
+                        className={`w-4 h-4 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${rememberMe
+                              ? 'bg-[#325711] border-[#325711] text-white'
+                              : 'bg-white border-[#C7CFC1]'
+                            }`}
+                        >
+                          {rememberMe && <Check className="w-3 h-3 stroke-[3]" />}
+                        </button>
+                        <span className="text-xs font-medium text-[#4F5949]">Ingat Saya</span>
+                      </label>
+                      <a
+                        href="/forgot-password"
+                        className="text-xs font-medium text-[#325711] underline underline-offset-2 hover:text-[#24400B]"
+                      >
+                        Lupa kata sandi?
+                      </a>
+                    </div>
                 )}
-                                          </div>
+              </div>
 
               {/* Submit Button */}
-                                        <button
-                                          type="submit"
-                                          disabled={isRegister && !agreed}
-                                          className="group w-full py-3 px-4 rounded-lg bg-[#325711] hover:bg-[#27460D] disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.99] shadow-sm cursor-pointer"
-                                        >
-                                          <span key={`submit-${mode}`} className="animate-auth-fade-slide">
-                                            {isRegister ? 'Buat Akun & Masuk Workspace' : 'Masuk ke Workspace'}
-                                          </span>
-                                          <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                                        </button>
-                                      </form>
+            <button
+              type="submit"
+              disabled={isRegister && !agreed}
+              className="group w-full py-3 px-5 rounded-full bg-[#325711] hover:bg-[#27460D] disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.99] shadow-sm cursor-pointer"
+            >
+              <span key={`submit-${mode}`} className="animate-auth-fade-slide">
+                {isRegister ? 'Buat Akun & Masuk Workspace' : 'Masuk ke Workspace'}
+              </span>
+              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </button>
+          </form>
 
-                                      {/* Divider */}
-                                      <div className="my-5 flex items-center gap-3 text-xs text-[#7E8778]">
-                                        <div className="h-px flex-1 bg-[#DCE2D7]" />
-                                        <span key={`divider-${mode}`} className="animate-auth-fade-slide">
-                                          {isRegister ? 'atau daftar dengan' : 'atau masuk dengan'}
-                                        </span>
-                                        <div className="h-px flex-1 bg-[#DCE2D7]" />
-                                      </div>
+          {/* Divider */}
+          <div className="my-5 flex items-center gap-3 text-xs text-[#7E8778]">
+            <div className="h-px flex-1 bg-[#DCE2D7]" />
+            <span key={`divider-${mode}`} className="animate-auth-fade-slide">
+              {isRegister ? 'atau daftar dengan' : 'atau masuk dengan'}
+            </span>
+            <div className="h-px flex-1 bg-[#DCE2D7]" />
+          </div>
 
-                                      {/* Google Button */}
-                                      <button
-                                        type="button"
-                                        className="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-[#F4F6F1] border border-[#DCE2D7] text-sm font-semibold text-[#1F241D] flex items-center justify-center gap-2.5 transition-all duration-200 active:scale-[0.99] cursor-pointer"
-                                      >
-                                        <svg className="w-4 h-4" viewBox="0 0 24 24">
-                                          <path
-                                            fill="#4285F4"
-                                            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                                          />
-                                          <path
-                                            fill="#34A853"
-                                            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                                          />
-                                          <path
-                                            fill="#FBBC05"
-                                            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                                          />
-                                          <path
-                                            fill="#EA4335"
-                                            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                                          />
-                                        </svg>
-                                        <span key={`google-${mode}`} className="animate-auth-fade-slide">
-                                          {isRegister ? 'Daftar dengan Google' : 'Masuk dengan Google'}
-                                        </span>
-                                      </button>
+          {/* Google Button */}
+          <button
+            type="button"
+            className="w-full py-2.5 px-5 rounded-full bg-white hover:bg-[#F4F6F1] border border-[#DCE2D7] text-sm font-semibold text-[#1F241D] flex items-center justify-center gap-2.5 transition-all duration-200 active:scale-[0.99] cursor-pointer"
+          >
+            <svg className="w-4 h-4" viewBox="0 0 24 24">
+              <path
+                fill="#4285F4"
+                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+              />
+            </svg>
+            <span key={`google-${mode}`} className="animate-auth-fade-slide">
+              {isRegister ? 'Daftar dengan Google' : 'Masuk dengan Google'}
+            </span>
+          </button>
 
-                                      {/* Footer Link & Security Note */}
-                                        <p
-                                          key={`footer-${mode}`}
-                                          className="mt-6 text-center text-xs text-[#5F6859] animate-auth-fade-slide"
-                                        >
-                                          {isRegister ? 'Sudah memiliki akun? ' : 'Belum memiliki akun? '}
-                                          <button
-                                            type="button"
-                                            onClick={() => handleModeChange(isRegister ? 'login' : 'register')}
-                                            className="font-semibold text-[#325711] underline underline-offset-2 hover:text-[#24400B] cursor-pointer"
-                                          >
-                                            {isRegister ? 'Masuk di sini' : 'Daftar di sini'}
-                                          </button>
-                                        </p>
+          {/* Footer Link & Security Note */}
+          <p
+            key={`footer-${mode}`}
+            className="mt-6 text-center text-xs text-[#5F6859] animate-auth-fade-slide"
+          >
+            {isRegister ? 'Sudah memiliki akun? ' : 'Belum memiliki akun? '}
+            <button
+              type="button"
+              onClick={() => handleModeChange(isRegister ? 'login' : 'register')}
+              className="font-semibold text-[#325711] underline underline-offset-2 hover:text-[#24400B] cursor-pointer"
+            >
+              {isRegister ? 'Masuk di sini' : 'Daftar di sini'}
+            </button>
+          </p>
 
-                                          <p
-                                            key={`security-${mode}`}
-                                            className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-[#7D8677] animate-auth-fade-slide"
-                                          >
-                                            <ShieldCheck className="w-3.5 h-3.5" />
-                                            <span>
-                                              {isRegister
-                                                ? 'Data dan enkripsi dilindungi standar keamanan agribisnis Indonesia'
-                                                : 'Sesi masuk dilindungi standar keamanan agribisnis Indonesia'}
-                                            </span>
-                                          </p>
-                                        </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              );
+  <p
+    key={`security-${mode}`}
+    className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-[#7D8677] animate-auth-fade-slide"
+  >
+    <ShieldCheck className="w-3.5 h-3.5" />
+    <span>
+      {isRegister
+        ? 'Data dan enkripsi dilindungi standar keamanan agribisnis Indonesia'
+        : 'Sesi masuk dilindungi standar keamanan agribisnis Indonesia'}
+    </span>
+  </p>
+          </div >
+        </div >
+      </div >
+    </div >
+  );
 }
