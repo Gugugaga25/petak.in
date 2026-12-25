@@ -63,11 +63,6 @@ export interface CropCatalogItem {
   id: PlantedCrop;
   display_name: string;
   color_hex: string;
-  agronomy_summary: string;
-  ideal_elevation_label: string;
-  price_trend: Trend;
-  demand_level: Level;
-  tags: [string, string];
 }
 
 export const MVP_CROP_CATALOG: CropCatalogItem[] = [
@@ -75,41 +70,21 @@ export const MVP_CROP_CATALOG: CropCatalogItem[] = [
     id: 'padi',
     display_name: 'Padi',
     color_hex: CROP_COLORS.padi,
-    agronomy_summary: 'Kebutuhan air tinggi · Toleran kelembapan tinggi',
-    ideal_elevation_label: '0–800 mdpl',
-    price_trend: 'stabil',
-    demand_level: 'tinggi',
-    tags: ['Butuh Air Tinggi', 'Permintaan Stabil'],
   },
   {
     id: 'cabai_rawit',
     display_name: 'Cabai Rawit',
     color_hex: CROP_COLORS.cabai_rawit,
-    agronomy_summary: 'Sensitif genangan · Butuh drainase baik',
-    ideal_elevation_label: '150–1.200 mdpl',
-    price_trend: 'naik',
-    demand_level: 'tinggi',
-    tags: ['Drainase Baik', 'Permintaan Tinggi'],
   },
   {
     id: 'jagung',
     display_name: 'Jagung',
     color_hex: CROP_COLORS.jagung,
-    agronomy_summary: 'Adaptif lahan miring · Toleransi kekeringan sedang',
-    ideal_elevation_label: '100–1.000 mdpl',
-    price_trend: 'stabil',
-    demand_level: 'sedang',
-    tags: ['Adaptif Lereng', 'Tren Harga Stabil'],
   },
   {
     id: 'tomat',
     display_name: 'Tomat',
     color_hex: CROP_COLORS.tomat,
-    agronomy_summary: 'Optimal dataran menengah–tinggi · Drainase lancar',
-    ideal_elevation_label: '350–1.400 mdpl',
-    price_trend: 'naik',
-    demand_level: 'tinggi',
-    tags: ['Dataran Menengah', 'Sensitif Genangan'],
   },
 ];
 
