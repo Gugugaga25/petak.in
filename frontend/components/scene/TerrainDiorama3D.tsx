@@ -2,6 +2,7 @@
 
 import React, {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -9,7 +10,7 @@ import React, {
 } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Grid, Html, Line, OrbitControls } from '@react-three/drei';
+import { Grid, Line, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { AlertTriangle } from 'lucide-react';
 import {
@@ -57,6 +58,18 @@ interface TerrainDiorama3DProps {
   onSelectZone: (zoneId: ZoneId) => void;
 }
 
+interface AnchorInfo {
+  zoneCode: ZoneId;
+  position: [number, number, number];
+}
+
+interface ProjectedLabelPos {
+  zoneCode: ZoneId;
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
 const DEFAULT_CAMERA_POS = new THREE.Vector3(7.4, 6.2, 7.8);
 const TOP_CAMERA_POS = new THREE.Vector3(0.01, 11.4, 0.01);
 const CAMERA_TARGET = new THREE.Vector3(0, 0.3, 0);
@@ -76,11 +89,7 @@ const NEUTRAL_EXPLORE_COLORS: Record<ZoneId, string> = {
   'Z-D': '#B3C49B',
 };
 
-function getElevationColor(
-  elev: number,
-  minM: number,
-  maxM: number
-): string {
+function getElevationColor(elev: number, minM: number, maxM: number): string {
   const span = Math.max(1, maxM - minM);
   const ratio = Math.min(1, Math.max(0, (elev - minM) / span));
   if (ratio < 0.35) return '#7BA656';
@@ -121,7 +130,6 @@ function resolveZoneSurfaceColor(
     return getDrainageColor(zonePhys.drainage_score);
   }
 
-  // Layer Komoditas
   if (zoneAI) {
     if (zoneAI.crop === 'padi') return '#8AB544';
     if (zoneAI.crop === 'cabai_rawit') return '#C46841';
@@ -140,23 +148,31 @@ function resolveZoneSurfaceColor(
   return NEUTRAL_EXPLORE_COLORS[zonePhys.zone_code];
 }
 
-interface CameraRigProps {
+interface CameraAndProjectorProps {
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   targetPosRef: React.MutableRefObject<THREE.Vector3 | null>;
+  anchors: AnchorInfo[];
+  onProjectLabels: (projected: ProjectedLabelPos[]) => void;
   onRegisterSnapshot: (fn: () => string | null) => void;
 }
 
-function CameraRig({
+/**
+ * Mengatur kamera smooth, snapshot WebGL on-demand, dan proyeksi koordinat 3D -> 2D
+ * untuk label zona tanpa nested React root (<Html>), bebas error React 19 & lebih ringan.
+ */
+function CameraAndLabelProjector({
   controlsRef,
   targetPosRef,
+  anchors,
+  onProjectLabels,
   onRegisterSnapshot,
-}: CameraRigProps) {
-  const { gl, scene, camera } = useThree();
+}: CameraAndProjectorProps) {
+  const { gl, scene, camera, size } = useThree();
+  const projectedVec = useMemo(() => new THREE.Vector3(), []);
 
   useEffect(() => {
     onRegisterSnapshot(() => {
       try {
-        // Snapshot WebGL on-demand tanpa preserveDrawingBuffer: true (NFR-01)
         gl.render(scene, camera);
         return gl.domElement.toDataURL('image/png');
       } catch {
@@ -167,18 +183,34 @@ function CameraRig({
 
   useFrame((_, delta) => {
     const desired = targetPosRef.current;
-    if (!desired) return;
-
-    const alpha = Math.min(1, delta * 6.5);
-    camera.position.lerp(desired, alpha);
-    controlsRef.current?.target.lerp(CAMERA_TARGET, alpha);
-    controlsRef.current?.update();
-
-    if (camera.position.distanceTo(desired) < 0.04) {
-      camera.position.copy(desired);
-      targetPosRef.current = null;
+    if (desired) {
+      const alpha = Math.min(1, delta * 6.5);
+      camera.position.lerp(desired, alpha);
+      controlsRef.current?.target.lerp(CAMERA_TARGET, alpha);
       controlsRef.current?.update();
+
+      if (camera.position.distanceTo(desired) < 0.04) {
+        camera.position.copy(desired);
+        targetPosRef.current = null;
+        controlsRef.current?.update();
+      }
     }
+
+    const projected: ProjectedLabelPos[] = anchors.map((anchor) => {
+      projectedVec.set(
+        anchor.position[0],
+        anchor.position[1],
+        anchor.position[2]
+      );
+      projectedVec.project(camera);
+
+      const visible = projectedVec.z >= -1 && projectedVec.z <= 1;
+      const x = (projectedVec.x * 0.5 + 0.5) * size.width;
+      const y = (-projectedVec.y * 0.5 + 0.5) * size.height;
+      return { zoneCode: anchor.zoneCode, x, y, visible };
+    });
+
+    onProjectLabels(projected);
   });
 
   return null;
@@ -226,11 +258,6 @@ function ZoneBlockMesh({
     [worldQuad, farm.elevation_grid, slice, isSelected]
   );
 
-  const anchorPos = useMemo(
-    () => getZoneAnchorWorldPosition(worldQuad, farm.elevation_grid, slice),
-    [worldQuad, farm.elevation_grid, slice]
-  );
-
   const cropInstances = useMemo(
     () =>
       generateZoneCropInstances(
@@ -250,8 +277,7 @@ function ZoneBlockMesh({
     };
   }, [topGeometry]);
 
-  const effectiveCrop: CropType =
-    zoneAI?.crop ?? previewCrop ?? 'kosong';
+  const effectiveCrop: CropType = zoneAI?.crop ?? previewCrop ?? 'kosong';
   const surfaceColor = resolveZoneSurfaceColor(
     zonePhys,
     zoneAI,
@@ -259,22 +285,7 @@ function ZoneBlockMesh({
     activeLayer,
     farm
   );
-
-  const showCrops =
-    activeLayer === 'komoditas' && effectiveCrop !== 'kosong';
-
-  const layerSubLabel =
-    activeLayer === 'elevasi'
-      ? `${zonePhys.elevation_avg} mdpl`
-      : activeLayer === 'kelembapan'
-        ? `Lembap ${zonePhys.moisture_level}`
-        : activeLayer === 'drainase'
-          ? `Drainase ${zonePhys.drainage_score}/100 · ${zonePhys.slope_deg.toFixed(0)}°`
-          : effectiveCrop !== 'kosong'
-            ? CROP_LABELS[effectiveCrop]
-            : `${zonePhys.area_hectares.toFixed(1)} ha`;
-
-  const warningPin = zoneAI?.warning_pin;
+  const showCrops = activeLayer === 'komoditas' && effectiveCrop !== 'kosong';
 
   return (
     <group>
@@ -311,58 +322,18 @@ function ZoneBlockMesh({
       {showCrops && (
         <CropInstances crop={effectiveCrop} transforms={cropInstances} />
       )}
-
-      {/* Label Zona & Warning Pin (<Html>) */}
-      <Html
-        position={anchorPos}
-        center
-        distanceFactor={11}
-        zIndexRange={[20, 0]}
-      >
-        <div className="flex flex-col items-center gap-1 select-none pointer-events-auto">
-          {warningPin && warningPin.severity !== 'low' && (
-            <button
-              type="button"
-              onClick={onSelect}
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm whitespace-nowrap cursor-pointer ${
-                warningPin.severity === 'high'
-                  ? 'border-[#FCA5A5] bg-[#FEF2F2]/95 text-[#B91C1C]'
-                  : 'border-[#FCD34D] bg-[#FFFBEB]/95 text-[#B45309]'
-              }`}
-            >
-              <AlertTriangle className="h-2.5 w-2.5" />
-              <span>{warningPin.title}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onSelect}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold shadow-md transition-transform hover:scale-105 whitespace-nowrap cursor-pointer ${
-              isSelected
-                ? 'border-[#E19F15] bg-[#27460D] text-[#FAFBF5]'
-                : 'border-[#C5D5B8] bg-[#FAFBF5]/95 text-[#1F241D]'
-            }`}
-          >
-            {effectiveCrop !== 'kosong' && activeLayer === 'komoditas' && (
-              <span
-                className="h-2 w-2 rounded-full shrink-0"
-                style={{ backgroundColor: CROP_COLORS[effectiveCrop] }}
-              />
-            )}
-            <span>{zonePhys.zone_code}</span>
-            <span
-              className={`font-mono text-[10px] font-semibold ${
-                isSelected ? 'text-[#DCE9C0]' : 'text-[#4E5B46]'
-              }`}
-            >
-              {layerSubLabel}
-            </span>
-          </button>
-        </div>
-      </Html>
     </group>
   );
+}
+
+interface DioramaSceneContentProps extends TerrainDiorama3DProps {
+  worldQuad: ReturnType<typeof geoQuadToWorldQuad>;
+  slices: ZoneSliceSpec[];
+  anchors: AnchorInfo[];
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
+  targetPosRef: React.MutableRefObject<THREE.Vector3 | null>;
+  onProjectLabels: (projected: ProjectedLabelPos[]) => void;
+  onRegisterSnapshot: (fn: () => string | null) => void;
 }
 
 function DioramaSceneContent({
@@ -374,20 +345,14 @@ function DioramaSceneContent({
   showSoilLayers,
   soilDepth,
   onSelectZone,
+  worldQuad,
+  slices,
+  anchors,
   controlsRef,
   targetPosRef,
+  onProjectLabels,
   onRegisterSnapshot,
-}: TerrainDiorama3DProps & CameraRigProps) {
-  const worldQuad = useMemo(
-    () => geoQuadToWorldQuad(farm.boundary_polygon),
-    [farm.boundary_polygon]
-  );
-
-  const slices = useMemo(
-    () => getZoneSlicesForLayout(farm.grid_layout),
-    [farm.grid_layout]
-  );
-
+}: DioramaSceneContentProps) {
   const wallBands = useMemo(
     () =>
       buildSoilStrataWallGeometries(
@@ -421,13 +386,11 @@ function DioramaSceneContent({
   return (
     <>
       <color attach="background" args={['#E7F0DF']} />
-      <fog attach="fog" args={['#E7F0DF', 18, 34]} />
+      <fog attach="fog" args={['#E7F0DF', 32, 72]} />
 
       {/* Pencahayaan Natural Hangat */}
       <ambientLight intensity={0.72} color="#FFFDF7" />
-      <hemisphereLight
-        args={['#F6FAEE', '#7A684C', 0.45]}
-      />
+      <hemisphereLight args={['#F6FAEE', '#7A684C', 0.45]} />
       <directionalLight
         position={[9, 14, 7]}
         intensity={1.15}
@@ -442,9 +405,11 @@ function DioramaSceneContent({
       />
       <directionalLight position={[-7, 6, -6]} intensity={0.35} color="#DCE9C0" />
 
-      <CameraRig
+      <CameraAndLabelProjector
         controlsRef={controlsRef}
         targetPosRef={targetPosRef}
+        anchors={anchors}
+        onProjectLabels={onProjectLabels}
         onRegisterSnapshot={onRegisterSnapshot}
       />
 
@@ -523,18 +488,18 @@ function DioramaSceneContent({
         )}
       </group>
 
-      {/* Grid Alas Spasial Halus di Bawah Blok 3D */}
+      {/* Grid Alas Spasial Lebar & Luas di Bawah Blok 3D */}
       <Grid
         position={[0, showSoilLayers ? -soilDepth - 0.04 : -0.05, 0]}
-        args={[26, 26]}
-        cellSize={0.75}
-        cellThickness={0.55}
-        cellColor="#C2D2B4"
-        sectionSize={3}
-        sectionThickness={0.9}
-        sectionColor="#9AB384"
-        fadeDistance={22}
-        fadeStrength={1.6}
+        args={[90, 90]}
+        cellSize={0.85}
+        cellThickness={0.65}
+        cellColor="#B9CCA8"
+        sectionSize={3.4}
+        sectionThickness={1.1}
+        sectionColor="#8FA978"
+        fadeDistance={56}
+        fadeStrength={0.95}
         infiniteGrid
       />
     </>
@@ -543,9 +508,66 @@ function DioramaSceneContent({
 
 const TerrainDiorama3D = forwardRef<TerrainDioramaHandle, TerrainDiorama3DProps>(
   function TerrainDiorama3D(props, ref) {
+    const {
+      farm,
+      sceneState,
+      previewCropsByZone,
+      selectedZoneId,
+      activeLayer,
+      onSelectZone,
+    } = props;
+
     const controlsRef = useRef<OrbitControlsImpl | null>(null);
     const targetPosRef = useRef<THREE.Vector3 | null>(null);
     const snapshotFnRef = useRef<() => string | null>(() => null);
+    const labelRefs = useRef<Partial<Record<ZoneId, HTMLDivElement | null>>>({});
+
+    const worldQuad = useMemo(
+      () => geoQuadToWorldQuad(farm.boundary_polygon),
+      [farm.boundary_polygon]
+    );
+
+    const slices = useMemo(
+      () => getZoneSlicesForLayout(farm.grid_layout),
+      [farm.grid_layout]
+    );
+
+    const anchors = useMemo<AnchorInfo[]>(
+      () =>
+        slices.map((slice) => ({
+          zoneCode: slice.zone_code,
+          position: getZoneAnchorWorldPosition(
+            worldQuad,
+            farm.elevation_grid,
+            slice
+          ),
+        })),
+      [slices, worldQuad, farm.elevation_grid]
+    );
+
+    const registerSnapshot = useCallback((fn: () => string | null) => {
+      snapshotFnRef.current = fn;
+    }, []);
+
+    const handleProjectLabels = useCallback(
+      (projected: ProjectedLabelPos[]) => {
+        for (const item of projected) {
+          const el = labelRefs.current[item.zoneCode];
+          if (!el) continue;
+
+          if (!item.visible) {
+            el.style.opacity = '0';
+            el.style.pointerEvents = 'none';
+            continue;
+          }
+
+          el.style.opacity = '1';
+          el.style.pointerEvents = 'auto';
+          el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        }
+      },
+      []
+    );
 
     useImperativeHandle(ref, () => ({
       resetCamera: () => {
@@ -565,7 +587,7 @@ const TerrainDiorama3D = forwardRef<TerrainDioramaHandle, TerrainDiorama3DProps>
         <Canvas
           shadows
           dpr={[1, 2]}
-          camera={{ position: [7.4, 6.2, 7.8], fov: 38, near: 0.1, far: 100 }}
+          camera={{ position: [7.4, 6.2, 7.8], fov: 38, near: 0.1, far: 140 }}
           gl={{
             antialias: true,
             preserveDrawingBuffer: false,
@@ -574,13 +596,96 @@ const TerrainDiorama3D = forwardRef<TerrainDioramaHandle, TerrainDiorama3DProps>
         >
           <DioramaSceneContent
             {...props}
+            worldQuad={worldQuad}
+            slices={slices}
+            anchors={anchors}
             controlsRef={controlsRef}
             targetPosRef={targetPosRef}
-            onRegisterSnapshot={(fn) => {
-              snapshotFnRef.current = fn;
-            }}
+            onProjectLabels={handleProjectLabels}
+            onRegisterSnapshot={registerSnapshot}
           />
         </Canvas>
+
+        {/* Overlay Label Zona & Warning Pin (Diproyeksikan dari 3D — 100% aman React 19) */}
+        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          {slices.map((slice) => {
+            const zonePhys =
+              farm.zones.find((z) => z.zone_code === slice.zone_code) ??
+              farm.zones[0];
+            if (!zonePhys) return null;
+
+            const zoneAI = sceneState?.zones.find(
+              (z) => z.zone_id === slice.zone_code
+            );
+            const previewCrop = previewCropsByZone?.[slice.zone_code];
+            const effectiveCrop: CropType =
+              zoneAI?.crop ?? previewCrop ?? 'kosong';
+            const isSelected = selectedZoneId === slice.zone_code;
+            const warningPin = zoneAI?.warning_pin;
+
+            const layerSubLabel =
+              activeLayer === 'elevasi'
+                ? `${zonePhys.elevation_avg} mdpl`
+                : activeLayer === 'kelembapan'
+                  ? `Lembap ${zonePhys.moisture_level}`
+                  : activeLayer === 'drainase'
+                    ? `Drainase ${zonePhys.drainage_score}/100 · ${zonePhys.slope_deg.toFixed(0)}°`
+                    : effectiveCrop !== 'kosong'
+                      ? CROP_LABELS[effectiveCrop]
+                      : `${zonePhys.area_hectares.toFixed(1)} ha`;
+
+            return (
+              <div
+                key={`overlay-${slice.zone_code}`}
+                ref={(el) => {
+                  labelRefs.current[slice.zone_code] = el;
+                }}
+                style={{ opacity: 0, willChange: 'transform' }}
+                className="absolute left-0 top-0 flex flex-col items-center gap-1 select-none"
+              >
+                {warningPin && warningPin.severity !== 'low' && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectZone(slice.zone_code)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm whitespace-nowrap cursor-pointer ${
+                      warningPin.severity === 'high'
+                        ? 'border-[#FCA5A5] bg-[#FEF2F2]/95 text-[#B91C1C]'
+                        : 'border-[#FCD34D] bg-[#FFFBEB]/95 text-[#B45309]'
+                    }`}
+                  >
+                    <AlertTriangle className="h-2.5 w-2.5" />
+                    <span>{warningPin.title}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onSelectZone(slice.zone_code)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold shadow-md transition-colors hover:scale-105 whitespace-nowrap cursor-pointer ${
+                    isSelected
+                      ? 'border-[#E19F15] bg-[#27460D] text-[#FAFBF5]'
+                      : 'border-[#C5D5B8] bg-[#FAFBF5]/95 text-[#1F241D]'
+                  }`}
+                >
+                  {effectiveCrop !== 'kosong' && activeLayer === 'komoditas' && (
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{ backgroundColor: CROP_COLORS[effectiveCrop] }}
+                    />
+                  )}
+                  <span>{zonePhys.zone_code}</span>
+                  <span
+                    className={`font-mono text-[10px] font-semibold ${
+                      isSelected ? 'text-[#DCE9C0]' : 'text-[#4E5B46]'
+                    }`}
+                  >
+                    {layerSubLabel}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   }
