@@ -363,46 +363,44 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ================= HIGHLIGHT BANNER (VIBRANT & MODERN) ================= */}
-      <section className="relative my-8 bg-gradient-to-br from-[#E4EFD5] via-[#EEF5E4] to-[#D8E7C5] overflow-hidden">
-        {/* Lengkungan Atas */}
+      {/* ================= HIGHLIGHT BANNER (SELARAS FOOTER) ================= */}
+      <section className="relative my-8 bg-[#DCE8C8] overflow-hidden">
+        {/* Lapisan Bukit Atas (nyambung dari warna surface ke #EFF4E6 lalu #DCE8C8) */}
         <div className="w-full overflow-hidden leading-none bg-[var(--surface)]">
           <svg
-            viewBox="0 0 1440 60"
-            className="w-full h-8 md:h-12"
+            viewBox="0 0 1440 80"
+            className="w-full h-12 md:h-16"
             preserveAspectRatio="none"
           >
-            <path d="M0,40 Q720,0 1440,40 L1440,60 L0,60 Z" fill="#E4EFD5" />
+            <path
+              d="M0,44 Q320,8 720,42 T1440,30 L1440,80 L0,80 Z"
+              fill="#EFF4E6"
+            />
+            <path
+              d="M0,58 Q380,26 760,56 T1440,48 L1440,80 L0,80 Z"
+              fill="#DCE8C8"
+            />
           </svg>
         </div>
 
-        {/* Dekorasi Blur Glow Halus */}
-        <div
-          aria-hidden="true"
-          className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[var(--crop-padi)]/20 blur-3xl pointer-events-none"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-[var(--primary)]/15 blur-3xl pointer-events-none"
-        />
-
-        <div className="relative z-10 max-w-5xl mx-auto px-6 py-14 md:py-20 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+        <div className="relative z-10 max-w-5xl mx-auto px-6 py-12 md:py-16 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           {/* Kolom Kiri: Visual + Floating Badges */}
           <div className="flex justify-center">
             <div className="relative group w-full max-w-sm">
+              {/* Layer Backdrop Hijau Tua/Sage di Belakang (lebih kelihatan) */}
               <div
                 aria-hidden="true"
-                className="absolute inset-0 -rotate-3 scale-[1.03] rounded-[36px] bg-gradient-to-tr from-[var(--primary)]/20 via-[#B7D394]/50 to-[var(--crop-jagung)]/30 transition-transform duration-500 group-hover:rotate-0"
+                className="absolute inset-0 -rotate-3 scale-[1.03] rounded-[36px] bg-[#A1C27A] transition-transform duration-500 group-hover:rotate-0"
               />
 
-              <div className="relative rounded-[32px] bg-[var(--surface)] p-2.5 shadow-xl border border-white/80 overflow-hidden">
+              <div className="relative rounded-[32px] bg-[var(--surface)] p-2.5 shadow-xl border border-[#C7D9AE] overflow-hidden">
                 <div className="relative h-60 md:h-68 w-full rounded-[24px] overflow-hidden">
                   <img
                     src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80"
                     alt="Tampilan Lahan Petak.in"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
 
                   <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 bg-[var(--surface)]/95 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-semibold text-[var(--primary)] shadow-sm">
@@ -414,8 +412,8 @@ export default function LandingPage() {
               </div>
 
               {/* Floating Badge Kanan Atas */}
-              <div className="hidden sm:flex items-center gap-2 absolute -top-4 -right-4 bg-white/95 backdrop-blur-md border border-[var(--outline)] px-3.5 py-2 rounded-2xl shadow-lg">
-                <span className="w-7 h-7 rounded-xl bg-[#E8F3DC] flex items-center justify-center text-[var(--primary)] text-xs font-bold">
+              <div className="hidden sm:flex items-center gap-2 absolute -top-4 -right-4 bg-white border border-[#C7D9AE] px-3.5 py-2 rounded-2xl shadow-lg">
+                <span className="w-7 h-7 rounded-xl bg-[#DCE8C8] flex items-center justify-center text-[var(--primary)] text-xs font-bold">
                   3D
                 </span>
                 <div className="leading-tight">
@@ -433,7 +431,7 @@ export default function LandingPage() {
                 <span className="w-2 h-2 rounded-full bg-[var(--crop-jagung)]" />
                 <div className="leading-tight">
                   <p className="text-[10px] font-bold">Kendali Penuh</p>
-                  <p className="text-[9px] opacity-80">Keputusan di tanganmu</p>
+                  <p className="text-[9px] opacity-85">Keputusan di tanganmu</p>
                 </div>
               </div>
             </div>
@@ -441,7 +439,7 @@ export default function LandingPage() {
 
           {/* Kolom Kanan: Copy + Highlight Pills */}
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-[var(--outline)] text-[10px] font-semibold uppercase tracking-wider text-[var(--primary)] mb-4 shadow-sm">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--surface)] border border-[#A1C27A] text-[10px] font-semibold uppercase tracking-wider text-[var(--primary)] mb-4 shadow-sm">
               Alat Bantu Keputusan
             </div>
 
@@ -451,27 +449,27 @@ export default function LandingPage() {
               keputusanmu.
             </h2>
 
-            <p className="text-xs md:text-sm text-[var(--on-surface)]/75 leading-relaxed mb-3">
+            <p className="text-xs md:text-sm text-[var(--on-surface)]/80 leading-relaxed mb-3">
               Pengalaman di lapangan tetap yang utama. petak.in hadir sebagai
               teman diskusi yang merangkum kondisi fisik lahan, risiko cuaca,
               dan sinyal harga agar rencana tanam lebih matang.
             </p>
-            <p className="text-xs md:text-sm text-[var(--on-surface)]/75 leading-relaxed mb-5">
+            <p className="text-xs md:text-sm text-[var(--on-surface)]/80 leading-relaxed mb-5">
               Setiap rekomendasi disertai alasan yang mudah dibaca, sehingga
               keputusan akhir tetap sepenuhnya berada di tanganmu.
             </p>
 
             {/* Pill Poin Keunggulan */}
             <div className="flex flex-wrap gap-2 mb-7">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 border border-[var(--outline)] text-[11px] font-medium text-[var(--on-surface)] shadow-sm">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--surface)] border border-[#C7D9AE] text-[11px] font-medium text-[var(--on-surface)] shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--crop-padi)]" />
                 Alasan Mudah Dipahami
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 border border-[var(--outline)] text-[11px] font-medium text-[var(--on-surface)] shadow-sm">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--surface)] border border-[#C7D9AE] text-[11px] font-medium text-[var(--on-surface)] shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--crop-jagung)]" />
                 Data Lahan &amp; Pasar
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 border border-[var(--outline)] text-[11px] font-medium text-[var(--on-surface)] shadow-sm">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--surface)] border border-[#C7D9AE] text-[11px] font-medium text-[var(--on-surface)] shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--crop-cabai)]" />
                 Ekspor Ringkasan PDF
               </span>
@@ -487,14 +485,21 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* Lengkungan Bawah */}
+        {/* Lapisan Bukit Bawah (persis nuansa bawah footer) */}
         <div className="w-full overflow-hidden leading-none bg-[var(--surface)]">
           <svg
-            viewBox="0 0 1440 60"
-            className="w-full h-8 md:h-12"
+            viewBox="0 0 1440 80"
+            className="w-full h-12 md:h-16"
             preserveAspectRatio="none"
           >
-            <path d="M0,20 Q720,60 1440,20 L1440,0 L0,0 Z" fill="#D8E7C5" />
+            <path
+              d="M0,26 Q380,62 780,28 T1440,34 L1440,0 L0,0 Z"
+              fill="#DCE8C8"
+            />
+            <path
+              d="M0,42 Q320,76 740,46 T1440,52 L1440,0 L0,0 Z"
+              fill="#C7D9AE"
+            />
           </svg>
         </div>
       </section>

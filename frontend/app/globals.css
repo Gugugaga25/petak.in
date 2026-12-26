@@ -19,6 +19,13 @@
   --crop-kedelai: #9BA61F;
 }
 
+:root {
+  --hill-1: #EFF4E6;
+  --hill-2: #DCE8C8;
+  --hill-3: #C7D9AE;
+  --hill-4: #A1C27A;
+}
+
 @theme inline {
   --color-bg-base: var(--bg-base);
   --color-on-bg-base: var(--on-bg-base);
