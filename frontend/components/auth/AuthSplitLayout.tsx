@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Lenis from 'lenis';
 import { useLenis } from 'lenis/react';
 import {
@@ -41,6 +42,9 @@ export default function AuthSplitLayout({ initialMode = 'register' }: AuthSplitL
   const [rememberMe, setRememberMe] = useState(true);
   const rightPanelRef = useRef<HTMLDivElement>(null);
   const rootLenis = useLenis();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get('redirect') || '/dashboard';
 
   const isRegister = mode === 'register';
 
@@ -67,8 +71,14 @@ export default function AuthSplitLayout({ initialMode = 'register' }: AuthSplitL
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    // Hubungkan ke Clerk (useSignIn / useSignUp) atau API auth kamu di sini
-    console.log('Form submitted:', mode);
+
+    // Simpan cookie sesi (default 1 hari, atau 7 hari jika 'Ingat Saya' aktif)
+    const maxAge = rememberMe ? 60 * 60 * 24 * 7 : 60 * 60 * 24;
+    document.cookie = `petakin_session=active; path=/; max-age=${maxAge}; SameSite=Lax`;
+
+    // Arahkan user ke halaman tujuan (default: /dashboard)
+    router.push(redirectTo);
+    router.refresh();
   };
 
   return (
