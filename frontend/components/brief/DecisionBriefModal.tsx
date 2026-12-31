@@ -8,7 +8,6 @@ import {
   Check,
   Download,
   FileSpreadsheet,
-  FileText,
   Loader2,
   Sparkles,
   X,
@@ -42,24 +41,25 @@ interface DecisionBriefModalProps {
   onRunAnalyze: () => Promise<SceneState | null>;
 }
 
-function getRiskBadgeClass(score: number | null | undefined): string {
-  if (score === null || score === undefined) {
-    return 'border-[#DCE2D7] bg-[#F4F6EF] text-[#5F6859]';
-  }
-  if (score >= 70) {
-    return 'border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C]';
-  }
-  if (score >= 45) {
-    return 'border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]';
-  }
-  return 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]';
+function getRiskDotColor(score: number | null | undefined): string {
+  if (score === null || score === undefined) return 'bg-[#9CA694]';
+  if (score >= 70) return 'bg-[#C2410C]';
+  if (score >= 45) return 'bg-[#B45309]';
+  return 'bg-[#2F6F3E]';
 }
 
-function formatRiskBadge(score: number | null | undefined): string {
+function getRiskTextColor(score: number | null | undefined): string {
+  if (score === null || score === undefined) return 'text-[#5F6859]';
+  if (score >= 70) return 'text-[#9A3412]';
+  if (score >= 45) return 'text-[#92400E]';
+  return 'text-[#245A31]';
+}
+
+function formatRiskLabel(score: number | null | undefined): string {
   if (score === null || score === undefined) return 'Belum dianalisis';
-  if (score >= 70) return 'Risiko ' + score + ' · High';
-  if (score >= 45) return 'Risiko ' + score + ' · Medium';
-  return 'Risiko ' + score + ' · Low';
+  if (score >= 70) return `Risiko tinggi (${score})`;
+  if (score >= 45) return `Risiko sedang (${score})`;
+  return `Risiko rendah (${score})`;
 }
 
 function slugifyFilename(input: string): string {
@@ -85,7 +85,7 @@ export default function DecisionBriefModal({
   onRunAnalyze,
 }: DecisionBriefModalProps) {
   const [options, setOptions] = useState<DecisionBriefOptions>({
-    documentTitle: 'Decision Brief — Rencana Tanam Spasial',
+    documentTitle: 'Ringkasan Rencana Tanam',
     customNotes: '',
     include3DSnapshot: true,
     includeWhatIfLog: true,
@@ -131,17 +131,15 @@ export default function DecisionBriefModal({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'decision-brief-' + slugifyFilename(farm.name) + '.pdf';
+      a.download = `decision-brief-${slugifyFilename(farm.name)}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1500);
-      setExportSuccess('Decision Brief PDF (2 halaman A4) berhasil diunduh.');
+      setExportSuccess('PDF berhasil diunduh.');
     } catch (err) {
       setExportError(
-        err instanceof Error
-          ? err.message
-          : 'Gagal merender Decision Brief PDF.'
+        err instanceof Error ? err.message : 'Gagal menyiapkan PDF.'
       );
     } finally {
       setIsExportingPdf(false);
@@ -155,12 +153,12 @@ export default function DecisionBriefModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'decision-brief-' + slugifyFilename(farm.name) + '.md';
+    a.download = `decision-brief-${slugifyFilename(farm.name)}.md`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    setExportSuccess('Ringkasan Markdown (.md) berhasil diunduh.');
+    setExportSuccess('File Markdown (.md) berhasil diunduh.');
   };
 
   return (
@@ -169,62 +167,52 @@ export default function DecisionBriefModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="decision-brief-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F241D]/45 p-3 backdrop-blur-xs sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F241D]/40 p-3 backdrop-blur-xs sm:p-6"
     >
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-[#C8D6BC] bg-[#FAFBF5] shadow-2xl animate-auth-fade-slide">
-        {/* ================= MODAL HEADER ================= */}
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#E3EBD9] bg-[#FAFBF5] px-5 py-4 sm:px-6">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#325711] text-white shadow-xs">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div>
-              <h2
-                id="decision-brief-title"
-                className="text-base font-bold text-[#1F241D]"
-              >
-                Decision Brief — Ringkasan Rencana Spasial
-              </h2>
-              <p className="mt-0.5 text-xs text-[#55644C]">
-                <strong className="text-[#1F241D]">{farm.name}</strong> ·{' '}
-                {farm.address_query || farm.soil_profile.region_name} · Elevasi:{' '}
+      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#D4DEC9] bg-[#FAFBF7] shadow-xl">
+        {/* Header */}
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#E3EBD9] bg-white px-6 py-4">
+          <div>
+            <h2
+              id="decision-brief-title"
+              className="text-base font-semibold tracking-tight text-[#1F241D]"
+            >
+              Ringkasan Rencana Lahan
+            </h2>
+            <p className="mt-0.5 text-xs text-[#55644C]">
+              {farm.name} —{' '}
+              {farm.address_query || farm.soil_profile.region_name}
+              {' · '}
+              <span className="tabular-nums">
                 {farm.elevation_source_label}
-              </p>
-            </div>
+              </span>
+            </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup modal Decision Brief"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#DCE2D7] bg-white text-[#4E5B46] transition-colors hover:bg-[#EAEFE4] hover:text-[#1F241D] cursor-pointer"
+            aria-label="Tutup"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#55644C] transition-colors hover:bg-[#EEF3E8] hover:text-[#1F241D] cursor-pointer"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        {/* ================= MODAL BODY (SCROLLABLE) ================= */}
-        <div className="panel-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
-          {/* Notice jika belum Analyze & Plan */}
+        {/* Body */}
+        <div className="panel-scroll flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {!scene && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FCD34D] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E]">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
-                <div>
-                  <p className="font-bold">Analisis AI Belum Dijalankan</p>
-                  <p className="mt-0.5 leading-relaxed">
-                    Anda tetap bisa mengekspor profil fisik lahan, atau jalankan{' '}
-                    <strong>Analyze &amp; Plan</strong> terlebih dahulu agar
-                    skor kesesuaian, risiko, dan rekomendasi komoditas terisi
-                    lengkap.
-                  </p>
-                </div>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E6D5A8] bg-[#FDF9EC] px-4 py-3 text-xs text-[#6B5014]">
+              <p className="max-w-lg leading-relaxed">
+                Lahan ini belum dianalisis. Anda tetap bisa unduh data fisiknya,
+                atau jalankan analisis dulu supaya saran komoditas dan skor ikut
+                tercantum.
+              </p>
               <button
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => void onRunAnalyze()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#325711] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#27460D] disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#325711] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#27460D] disabled:opacity-60 cursor-pointer"
               >
                 {isAnalyzing ? (
                   <>
@@ -233,8 +221,8 @@ export default function DecisionBriefModal({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>Jalankan Analyze &amp; Plan</span>
+                    <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>Jalankan Analisis</span>
                   </>
                 )}
               </button>
@@ -242,167 +230,171 @@ export default function DecisionBriefModal({
           )}
 
           {exportError && (
-            <div className="flex items-center gap-2 rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#991B1B]">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
+            <div className="flex items-center gap-2 rounded-lg border border-[#F3C5C5] bg-[#FEF4F4] px-3.5 py-2.5 text-xs text-[#8E2A2A]">
+              <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span>{exportError}</span>
             </div>
           )}
 
           {exportSuccess && (
-            <div className="flex items-center gap-2 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2.5 text-xs font-medium text-[#15803D]">
-              <Check className="h-4 w-4 shrink-0" />
+            <div className="flex items-center gap-2 rounded-lg border border-[#C6DFC0] bg-[#F2F8F0] px-3.5 py-2.5 text-xs text-[#285923]">
+              <Check className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span>{exportSuccess}</span>
             </div>
           )}
 
-          {/* 4 KPI Summary Cards (PRD-Compliant, NO Rupiah/HST/Profit) */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-2xl border border-[#D8E4CE] bg-[#F4F8EE] p-3.5">
-              <p className="text-[11px] font-medium text-[#55644C]">
-                Total Luas
+          {/* Ringkasan Angka (4 kotak terpisah) */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-[#DCE5D2] bg-white px-4 py-3">
+              <p className="text-[11px] text-[#5F6859]">Luas lahan</p>
+              <p className="mt-1 text-lg font-semibold text-[#1F241D] tabular-nums">
+                {metrics.totalAreaHa.toFixed(2).replace('.', ',')}{' '}
+                <span className="text-xs font-normal text-[#5F6859]">Ha</span>
               </p>
-              <p className="mt-1 font-mono text-lg font-bold text-[#1F241D] tabular-nums">
-                {metrics.totalAreaHa.toFixed(2).replace('.', ',')} Ha
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#5F6859]">
-                {farm.zone_count} Zona Aktif ({farm.grid_layout})
+              <p className="text-[11px] text-[#6F7868]">
+                {farm.zone_count} zona ({farm.grid_layout})
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#D8E4CE] bg-[#F4F8EE] p-3.5">
-              <p className="text-[11px] font-medium text-[#55644C]">
-                Rata-rata Kesesuaian
+            <div className="rounded-xl border border-[#DCE5D2] bg-white px-4 py-3">
+              <p className="text-[11px] text-[#5F6859]">Kesesuaian rata-rata</p>
+              <p className="mt-1 text-lg font-semibold text-[#325711] tabular-nums">
+                {metrics.avgSuitability !== null ? metrics.avgSuitability : '—'}
+                {metrics.avgSuitability !== null && (
+                  <span className="text-xs font-normal text-[#5F6859]">
+                    {' '}
+                    / 100
+                  </span>
+                )}
               </p>
-              <p className="mt-1 font-mono text-lg font-bold text-[#1F241D] tabular-nums">
-                {metrics.avgSuitability !== null
-                  ? metrics.avgSuitability + ' / 100'
-                  : '—'}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#5F6859]">
+              <p className="text-[11px] text-[#6F7868]">
                 Elevasi, tanah &amp; cuaca
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#D8E4CE] bg-[#F4F8EE] p-3.5">
-              <p className="text-[11px] font-medium text-[#55644C]">
-                Rata-rata Risiko
+            <div className="rounded-xl border border-[#DCE5D2] bg-white px-4 py-3">
+              <p className="text-[11px] text-[#5F6859]">Risiko rata-rata</p>
+              <p className="mt-1 text-lg font-semibold text-[#1F241D] tabular-nums">
+                {metrics.avgRisk !== null ? metrics.avgRisk : '—'}
+                {metrics.avgRisk !== null && (
+                  <span className="text-xs font-normal text-[#5F6859]">
+                    {' '}
+                    / 100
+                  </span>
+                )}
               </p>
-              <p className="mt-1 font-mono text-lg font-bold text-[#1F241D] tabular-nums">
-                {metrics.avgRisk !== null ? metrics.avgRisk + ' / 100' : '—'}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#5F6859]">
-                Kategori: {metrics.riskTierLabel}
+              <p className="text-[11px] text-[#6F7868]">
+                Kategori {metrics.riskTierLabel.toLowerCase()}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#D8E4CE] bg-[#F4F8EE] p-3.5">
-              <p className="text-[11px] font-medium text-[#55644C]">
-                Zona Perlu Perhatian
+            <div className="rounded-xl border border-[#DCE5D2] bg-white px-4 py-3">
+              <p className="text-[11px] text-[#5F6859]">Perlu perhatian</p>
+              <p className="mt-1 text-lg font-semibold text-[#1F241D] tabular-nums">
+                {metrics.attentionZoneCount}{' '}
+                <span className="text-xs font-normal text-[#5F6859]">zona</span>
               </p>
-              <p className="mt-1 font-mono text-lg font-bold text-[#1F241D] tabular-nums">
-                {metrics.attentionZoneCount} Zona
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#5F6859]">
+              <p className="text-[11px] text-[#6F7868]">
                 {metrics.activeCropCount > 0
-                  ? metrics.activeCropCount + ' komoditas aktif'
-                  : 'Skor risiko >= 45'}
+                  ? `${metrics.activeCropCount} komoditas`
+                  : 'Risiko ≥ 45'}
               </p>
             </div>
           </div>
 
-          {/* Preview Cuplikan 3D WebGL + Kustomisasi Dokumen */}
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
-            {/* Preview Snapshot 3D */}
-            <div className="flex flex-col justify-between rounded-2xl border border-[#D8E4CE] bg-white p-3 md:col-span-5">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#1F241D]">
-                  Cuplikan 3D (Halaman 1 PDF)
+          {/* Preview 3D & Form Catatan */}
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
+            {/* Preview Peta 3D */}
+            <div className="flex flex-col md:col-span-5">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-medium text-[#1F241D]">
+                  Tampilan lahan 3D
                 </span>
                 <button
                   type="button"
                   onClick={onRefreshSnapshot}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#DCE2D7] bg-[#F4F8EE] px-2.5 py-1 text-[11px] font-semibold text-[#325711] transition-colors hover:bg-[#E7F0DF] cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#325711] hover:underline cursor-pointer"
                 >
-                  <Camera className="h-3 w-3" />
-                  <span>Ambil Ulang</span>
+                  <Camera className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>Ambil ulang</span>
                 </button>
               </div>
 
               {options.include3DSnapshot && snapshotDataUrl ? (
-                <div className="overflow-hidden rounded-xl border border-[#DCE2D7] bg-[#E7F0DF]">
+                <div className="overflow-hidden rounded-xl border border-[#DCE5D2] bg-[#E9F0E1]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={snapshotDataUrl}
-                    alt="Cuplikan Diorama 3D Lahan"
+                    alt="Tampilan 3D Lahan"
                     className="h-36 w-full object-contain"
                   />
                 </div>
               ) : (
-                <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-[#C8D6BC] bg-[#F4F8EE]/60 px-3 text-center text-xs text-[#5F6859]">
+                <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-[#C8D6BC] bg-[#F2F6EC] px-4 text-center text-xs leading-relaxed text-[#5F6859]">
                   {options.include3DSnapshot
-                    ? 'Cuplikan WebGL belum tersedia. Klik "Ambil Ulang" untuk menangkap sudut kamera 3D saat ini.'
-                    : 'Cuplikan 3D dinonaktifkan pada opsi ekspor.'}
+                    ? 'Belum ada tangkapan layar. Klik Ambil ulang.'
+                    : 'Gambar 3D tidak disertakan.'}
                 </div>
               )}
 
-              <p className="mt-2 text-[11px] text-[#5F6859]">
-                Layer aktif: <strong>{activeLayerLabel}</strong> · Format A4
-                Portrait (2 halaman, Light Mode).
+              <p className="mt-1.5 text-[11px] text-[#6F7868]">
+                Layer {activeLayerLabel} · PDF A4 (2 halaman)
               </p>
             </div>
 
-            {/* Opsi Kustomisasi Dokumen */}
-            <div className="space-y-2.5 rounded-2xl border border-[#D8E4CE] bg-white p-3.5 md:col-span-7">
-              <p className="text-xs font-bold text-[#1F241D]">
-                Kustomisasi Dokumen (Opsional)
-              </p>
+            {/* Pengaturan Dokumen */}
+            <div className="flex flex-col justify-between gap-3 md:col-span-7">
+              <div className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="brief-title-input"
+                    className="mb-1 block text-xs font-medium text-[#1F241D]"
+                  >
+                    Judul dokumen
+                  </label>
+                  <input
+                    id="brief-title-input"
+                    type="text"
+                    value={options.documentTitle}
+                    onChange={(e) =>
+                      setOptions((prev) => ({
+                        ...prev,
+                        documentTitle: e.target.value,
+                      }))
+                    }
+                    placeholder="mis. Rapat Perencanaan Musim Tanam"
+                    className="w-full rounded-lg border border-[#D4DEC9] bg-white px-3 py-2 text-xs text-[#1F241D] focus:border-[#325711] focus:outline-none focus:ring-2 focus:ring-[#325711]/15"
+                  />
+                </div>
 
-              <div>
-                <label
-                  htmlFor="brief-title-input"
-                  className="mb-1 block text-[11px] font-semibold text-[#4E5B46]"
-                >
-                  Judul Dokumen / Rapat
-                </label>
-                <input
-                  id="brief-title-input"
-                  type="text"
-                  value={options.documentTitle}
-                  onChange={(e) =>
-                    setOptions((prev) => ({
-                      ...prev,
-                      documentTitle: e.target.value,
-                    }))
-                  }
-                  placeholder="mis. Rapat Perencanaan Musim Tanam Q2"
-                  className="w-full rounded-xl border border-[#D8E4CE] bg-[#FAFBF5] px-3 py-2 text-xs text-[#1F241D] focus:border-[#325711] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#325711]/20"
-                />
+                <div>
+                  <label
+                    htmlFor="brief-notes-input"
+                    className="mb-1 block text-xs font-medium text-[#1F241D]"
+                  >
+                    Catatan lapangan{' '}
+                    <span className="font-normal text-[#6F7868]">
+                      (opsional)
+                    </span>
+                  </label>
+                  <textarea
+                    id="brief-notes-input"
+                    rows={3}
+                    value={options.customNotes}
+                    onChange={(e) =>
+                      setOptions((prev) => ({
+                        ...prev,
+                        customNotes: e.target.value,
+                      }))
+                    }
+                    placeholder="mis. Cek saluran drainase di Zona B sebelum mulai tanam..."
+                    className="w-full resize-none rounded-lg border border-[#D4DEC9] bg-white px-3 py-2 text-xs text-[#1F241D] focus:border-[#325711] focus:outline-none focus:ring-2 focus:ring-[#325711]/15"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="brief-notes-input"
-                  className="mb-1 block text-[11px] font-semibold text-[#4E5B46]"
-                >
-                  Catatan Tambahan Pengelola / Lapangan
-                </label>
-                <textarea
-                  id="brief-notes-input"
-                  rows={2}
-                  value={options.customNotes}
-                  onChange={(e) =>
-                    setOptions((prev) => ({
-                      ...prev,
-                      customNotes: e.target.value,
-                    }))
-                  }
-                  placeholder="mis. Prioritaskan perbaikan parit drainase di Zona B sebelum tanam..."
-                  className="w-full resize-none rounded-xl border border-[#D8E4CE] bg-[#FAFBF5] px-3 py-2 text-xs text-[#1F241D] focus:border-[#325711] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#325711]/20"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4 pt-1">
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#2E3629] cursor-pointer">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs text-[#3B4A33] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={options.include3DSnapshot}
@@ -412,12 +404,12 @@ export default function DecisionBriefModal({
                         include3DSnapshot: e.target.checked,
                       }))
                     }
-                    className="h-4 w-4 rounded accent-[#325711]"
+                    className="h-3.5 w-3.5 rounded accent-[#325711]"
                   />
-                  <span>Sertakan Cuplikan 3D</span>
+                  <span>Sertakan gambar 3D</span>
                 </label>
 
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#2E3629] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-[#3B4A33] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={options.includeWhatIfLog}
@@ -427,140 +419,151 @@ export default function DecisionBriefModal({
                         includeWhatIfLog: e.target.checked,
                       }))
                     }
-                    className="h-4 w-4 rounded accent-[#325711]"
+                    className="h-3.5 w-3.5 rounded accent-[#325711]"
                   />
                   <span>
-                    Sertakan Log What-If ({appliedWhatIfCount})
+                    Sertakan riwayat simulasi ({appliedWhatIfCount})
                   </span>
                 </label>
               </div>
             </div>
           </div>
 
-          {/* Tabel Perbandingan Zona (Modeled on Aiko's Modal Table, PRD-Compliant) */}
-          <div className="overflow-x-auto rounded-2xl border border-[#D8E4CE] bg-white">
-            <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#E3EBD9] bg-[#F4F8EE] text-[11px] font-bold text-[#325711]">
-                  <th className="px-4 py-2.5">Zona &amp; Topografi</th>
-                  <th className="px-3 py-2.5">Luas</th>
-                  <th className="px-3 py-2.5">Komoditas &amp; Risiko</th>
-                  <th className="px-3 py-2.5">Kesesuaian &amp; Pasar</th>
-                  <th className="px-4 py-2.5">Alasan Utama &amp; Mitigasi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EEF3E8]">
-                {rows.map((row) => {
-                  const cropLabel = row.ai
-                    ? BRIEF_CROP_LABELS[row.ai.crop]
-                    : 'Belum ditentukan';
-                  const riskBadgeClass = getRiskBadgeClass(row.ai?.risk_score);
-                  return (
-                    <tr key={row.zoneId} className="align-top">
-                      <td className="px-4 py-3">
-                        <p className="font-bold text-[#1F241D]">{row.zoneId}</p>
-                        <p className="mt-0.5 font-mono text-[11px] text-[#5F6859] tabular-nums">
-                          {row.physical.elevation_avg} mdpl · Lereng{' '}
-                          {row.physical.slope_deg.toFixed(1)}°
-                        </p>
-                      </td>
+          {/* Tabel Perbandingan Zona (Gaya editorial/bersih) */}
+          <div className="overflow-hidden rounded-xl border border-[#DCE5D2] bg-white">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[660px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#E3EBD9] bg-[#F4F7EF] text-[11px] font-medium text-[#4E5B46]">
+                    <th className="w-[16%] px-4 py-2.5">Zona</th>
+                    <th className="w-[10%] px-3 py-2.5 text-right">Luas</th>
+                    <th className="w-[20%] px-3 py-2.5">Komoditas</th>
+                    <th className="w-[16%] px-3 py-2.5">Kesesuaian</th>
+                    <th className="w-[38%] px-4 py-2.5">Pertimbangan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EDF2E7]">
+                  {rows.map((row) => {
+                    const cropLabel = row.ai
+                      ? BRIEF_CROP_LABELS[row.ai.crop]
+                      : 'Belum ditentukan';
+                    return (
+                      <tr
+                        key={row.zoneId}
+                        className="align-top transition-colors hover:bg-[#FAFBF7]"
+                      >
+                        <td className="px-4 py-3.5">
+                          <p className="font-semibold text-[#1F241D]">
+                            {row.zoneId}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#6F7868] tabular-nums">
+                            {row.physical.elevation_avg} mdpl ·{' '}
+                            {row.physical.slope_deg.toFixed(1)}°
+                          </p>
+                        </td>
 
-                      <td className="px-3 py-3 font-mono font-semibold text-[#1F241D] tabular-nums">
-                        {row.physical.area_hectares.toFixed(2).replace('.', ',')}{' '}
-                        Ha
-                      </td>
+                        <td className="px-3 py-3.5 text-right text-[#1F241D] tabular-nums">
+                          {row.physical.area_hectares
+                            .toFixed(2)
+                            .replace('.', ',')}{' '}
+                          Ha
+                        </td>
 
-                      <td className="px-3 py-3">
-                        <div className="flex items-center gap-1.5 font-bold text-[#1F241D]">
-                          {row.ai && (
+                        <td className="px-3 py-3.5">
+                          <div className="flex items-center gap-2 font-medium text-[#1F241D]">
+                            {row.ai && (
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{
+                                  backgroundColor: CROP_COLORS[row.ai.crop],
+                                }}
+                              />
+                            )}
+                            <span>{cropLabel}</span>
+                          </div>
+                          <p
+                            className={`mt-1 flex items-center gap-1.5 text-[11px] tabular-nums ${getRiskTextColor(
+                              row.ai?.risk_score
+                            )}`}
+                          >
                             <span
-                              className="h-2.5 w-2.5 shrink-0 rounded-full"
-                              style={{
-                                backgroundColor: CROP_COLORS[row.ai.crop],
-                              }}
+                              className={`h-1.5 w-1.5 rounded-full ${getRiskDotColor(
+                                row.ai?.risk_score
+                              )}`}
                             />
-                          )}
-                          <span>{cropLabel}</span>
-                        </div>
-                        <span
-                          className={
-                            'mt-1 inline-block rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ' +
-                            riskBadgeClass
-                          }
-                        >
-                          {formatRiskBadge(row.ai?.risk_score)}
-                        </span>
-                      </td>
+                            <span>{formatRiskLabel(row.ai?.risk_score)}</span>
+                          </p>
+                        </td>
 
-                      <td className="px-3 py-3">
-                        <p className="font-mono font-bold text-[#1F241D] tabular-nums">
-                          {row.ai && row.ai.suitability_score !== null
-                            ? row.ai.suitability_score + ' / 100'
-                            : '—'}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[#55644C]">
-                          {row.ai?.market_trend
-                            ? 'Tren ' +
-                              row.ai.market_trend +
-                              (row.ai.demand_level
-                                ? ' · ' + row.ai.demand_level
-                                : '')
-                            : 'Menunggu analisis'}
-                        </p>
-                      </td>
+                        <td className="px-3 py-3.5">
+                          <p className="font-semibold text-[#1F241D] tabular-nums">
+                            {row.ai && row.ai.suitability_score !== null
+                              ? `${row.ai.suitability_score} / 100`
+                              : '—'}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#6F7868]">
+                            {row.ai?.market_trend
+                              ? `Pasar ${row.ai.market_trend}${
+                                  row.ai.demand_level
+                                    ? ` · ${row.ai.demand_level}`
+                                    : ''
+                                }`
+                              : 'Menunggu analisis'}
+                          </p>
+                        </td>
 
-                      <td className="px-4 py-3 text-[#3B4A33]">
-                        <p className="leading-relaxed">
-                          {row.ai
-                            ? row.ai.reasoning
-                            : row.physical.soil_texture +
-                              ' (pH ' +
-                              row.physical.ph_level.toFixed(1) +
-                              ', drainase ' +
-                              row.physical.drainage_score +
-                              '/100).'}
-                        </p>
-                        {row.ai?.warning_pin &&
-                          row.ai.warning_pin.severity !== 'low' && (
-                            <p className="mt-1 text-[11px] font-semibold text-[#B45309]">
-                              Mitigasi: {row.ai.warning_pin.title} —{' '}
-                              {row.ai.warning_pin.message}
-                            </p>
-                          )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <td className="px-4 py-3.5 leading-relaxed text-[#3B4A33]">
+                          <p>
+                            {row.ai
+                              ? row.ai.reasoning
+                              : `${row.physical.soil_texture}, pH ${row.physical.ph_level.toFixed(
+                                  1
+                                )}, drainase ${row.physical.drainage_score}/100.`}
+                          </p>
+                          {row.ai?.warning_pin &&
+                            row.ai.warning_pin.severity !== 'low' && (
+                              <p className="mt-1.5 text-[11px] text-[#8F5312]">
+                                <span className="font-medium">
+                                  Perlu dicek ({row.ai.warning_pin.title}):
+                                </span>{' '}
+                                {row.ai.warning_pin.message}
+                              </p>
+                            )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
 
-          <p className="text-[11px] leading-relaxed text-[#5F6859]">
-            <strong>Catatan Decision Support:</strong> Dokumen ini dirancang
-            sebagai bahan diskusi keputusan tanpa penguncian rencana dan tanpa
-            prediksi finansial (tanpa Rupiah, modal, profit, volume panen,
-            jadwal tanam harian/HST, maupun BEP).
+          <p className="text-[11px] leading-relaxed text-[#6F7868]">
+            Dokumen ini berisi bahan pertimbangan dan tidak mengunci rencana
+            tanam ataupun mencantumkan proyeksi biaya, keuntungan, maupun hasil
+            panen.
           </p>
         </div>
 
-        {/* ================= MODAL FOOTER (TANPA Approve & Kunci) ================= */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-[#E3EBD9] bg-[#F4F8EE]/75 px-5 py-3.5 sm:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleDownloadMarkdown}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#C8D6BC] bg-white px-4 py-2 text-xs font-semibold text-[#2E3629] transition-colors hover:bg-[#EAEFE4] cursor-pointer"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-[#325711]" />
-              <span>Unduh Ringkasan (.md)</span>
-            </button>
-          </div>
+        {/* Footer */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-[#E3EBD9] bg-white px-6 py-3.5">
+          <button
+            type="button"
+            onClick={handleDownloadMarkdown}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4DEC9] bg-white px-3.5 py-2 text-xs font-medium text-[#2E3629] transition-colors hover:bg-[#F4F7EF] cursor-pointer"
+          >
+            <FileSpreadsheet
+              className="h-3.5 w-3.5 text-[#325711]"
+              strokeWidth={1.75}
+            />
+            <span>Unduh (.md)</span>
+          </button>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full border border-[#DCE2D7] bg-white px-4 py-2 text-xs font-semibold text-[#4E5B46] transition-colors hover:bg-[#EAEFE4] cursor-pointer"
+              className="rounded-lg px-4 py-2 text-xs font-medium text-[#4E5B46] transition-colors hover:bg-[#F4F7EF] cursor-pointer"
             >
               Tutup
             </button>
@@ -569,7 +572,7 @@ export default function DecisionBriefModal({
               type="button"
               disabled={isExportingPdf}
               onClick={() => void handleDownloadPdf()}
-              className="inline-flex items-center gap-2 rounded-full bg-[#325711] px-5 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-[#27460D] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#325711] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#27460D] disabled:opacity-60 cursor-pointer"
             >
               {isExportingPdf ? (
                 <>
@@ -578,8 +581,8 @@ export default function DecisionBriefModal({
                 </>
               ) : (
                 <>
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Unduh Decision Brief (PDF)</span>
+                  <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>Unduh PDF</span>
                 </>
               )}
             </button>

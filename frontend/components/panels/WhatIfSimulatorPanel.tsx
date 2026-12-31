@@ -115,11 +115,11 @@ export default function WhatIfSimulatorPanel({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <h2 className="truncate text-[16px] font-bold tracking-tight text-white">
-                Diskusi dengan Petak AI
+                PANDU
               </h2>
             </div>
             <p className="mt-0.5 text-[11px] font-medium text-[#DCE9C0]">
-              Simulasi skenario tanam &amp; cuaca secara interaktif
+              Penasihat Agronomi &amp; Navigasi Data Usaha
             </p>
           </div>
 
