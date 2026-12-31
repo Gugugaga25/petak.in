@@ -56,6 +56,8 @@ interface TerrainDiorama3DProps {
   activeLayer: SpatialLayerMode;
   showSoilLayers: boolean;
   soilDepth: number;
+  stableCanvasWidth?: number | null;
+  isCompactViewport?: boolean;
   onSelectZone: (zoneId: ZoneId) => void;
 }
 
@@ -210,6 +212,7 @@ interface CameraAndProjectorProps {
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   targetPosRef: React.MutableRefObject<THREE.Vector3 | null>;
   targetLookRef: React.MutableRefObject<THREE.Vector3 | null>;
+  isCompactViewport?: boolean;
   anchors: AnchorInfo[];
   onProjectLabels: (projected: ProjectedLabelPos[]) => void;
   onCompassRotate: (deg: number) => void;
@@ -220,6 +223,7 @@ function CameraAndLabelProjector({
   controlsRef,
   targetPosRef,
   targetLookRef,
+  isCompactViewport = false,
   anchors,
   onProjectLabels,
   onCompassRotate,
@@ -239,7 +243,23 @@ function CameraAndLabelProjector({
     });
   }, [gl, scene, camera, onRegisterSnapshot]);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
+    const activeCam = state.camera;
+    if (activeCam instanceof THREE.PerspectiveCamera) {
+      const targetZoom = isCompactViewport ? 0.86 : 1;
+      if (Math.abs(activeCam.zoom - targetZoom) > 0.001) {
+        const zoomAlpha = Math.min(1, delta * 7.5);
+        const nextZoom = THREE.MathUtils.lerp(
+          activeCam.zoom,
+          targetZoom,
+          zoomAlpha
+        );
+        activeCam.zoom =
+          Math.abs(nextZoom - targetZoom) <= 0.001 ? targetZoom : nextZoom;
+        activeCam.updateProjectionMatrix();
+      }
+    }
+
     const desired = targetPosRef.current;
     const desiredLook = targetLookRef.current;
     if (desired || desiredLook) {
@@ -424,6 +444,7 @@ function DioramaSceneContent({
   activeLayer,
   showSoilLayers,
   soilDepth,
+  isCompactViewport,
   onSelectZone,
   worldQuad,
   slices,
@@ -497,6 +518,7 @@ function DioramaSceneContent({
         controlsRef={controlsRef}
         targetPosRef={targetPosRef}
         targetLookRef={targetLookRef}
+        isCompactViewport={isCompactViewport}
         anchors={anchors}
         onProjectLabels={onProjectLabels}
         onCompassRotate={onCompassRotate}
@@ -606,6 +628,7 @@ const TerrainDiorama3D = forwardRef<
     previewCropsByZone,
     selectedZoneId,
     activeLayer,
+    stableCanvasWidth,
     onSelectZone,
   } = props;
 
@@ -729,6 +752,19 @@ const TerrainDiorama3D = forwardRef<
         }}
       />
 
+        {/* Stage WebGL & Label Terpusat: lebar tetap saat panel PANDU slide agar 0 WebGL resize lag (60 FPS smooth) */}
+      <div
+        style={
+          stableCanvasWidth
+            ? { width: `${stableCanvasWidth}px` }
+            : undefined
+        }
+        className={
+          stableCanvasWidth
+            ? 'absolute inset-y-0 left-1/2 -translate-x-1/2 will-change-transform'
+            : 'relative h-full w-full'
+        }
+      >
       <Canvas
         shadows
         dpr={[1, 2]}
@@ -753,25 +789,6 @@ const TerrainDiorama3D = forwardRef<
           onRegisterSnapshot={registerSnapshot}
         />
       </Canvas>
-
-      {/* Kompas Utara (N) Dinamis di Kiri Atas Canvas (Glassmorphism) */}
-      <div
-        aria-label="Indikator arah utara"
-        className="pointer-events-none absolute left-4 top-[70px] z-20 flex h-11 w-11 flex-col items-center justify-center rounded-full bg-white/55 shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md"
-      >
-        <span className="text-[10px] font-bold leading-none text-[#1F241D]">
-          N
-        </span>
-        <div
-          ref={compassArrowRef}
-          className="mt-0.5 flex h-5 w-5 items-center justify-center transition-transform duration-75"
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-            <path d="M12 2L16.5 13H7.5L12 2Z" fill="#2E3629" />
-            <path d="M12 22L7.5 13H16.5L12 22Z" fill="#B5C2AA" />
-          </svg>
-        </div>
-      </div>
 
       {/* Overlay Label Zona & Warning Pin (Stacked Pill Style seperti mockup) */}
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
@@ -814,11 +831,10 @@ const TerrainDiorama3D = forwardRef<
                 <button
                   type="button"
                   onClick={() => onSelectZone(slice.zone_code)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm whitespace-nowrap cursor-pointer ${
-                    warningPin.severity === 'high'
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm whitespace-nowrap cursor-pointer ${warningPin.severity === 'high'
                       ? 'border-[#FCA5A5] bg-[#FEF2F2]/95 text-[#B91C1C]'
                       : 'border-[#FCD34D] bg-[#FFFBEB]/95 text-[#B45309]'
-                  }`}
+                    }`}
                 >
                   <AlertTriangle className="h-2.5 w-2.5" />
                   <span>{warningPin.title}</span>
@@ -828,19 +844,17 @@ const TerrainDiorama3D = forwardRef<
               <button
                 type="button"
                 onClick={() => onSelectZone(slice.zone_code)}
-                className={`flex min-w-[78px] flex-col items-center rounded-xl px-3 py-1.5 shadow-[0_8px_20px_-6px_rgba(29,44,17,0.22)] backdrop-blur-md transition-transform hover:scale-105 whitespace-nowrap cursor-pointer ${
-                  isSelected
+                className={`flex min-w-[78px] flex-col items-center rounded-xl px-3 py-1.5 shadow-[0_8px_20px_-6px_rgba(29,44,17,0.22)] backdrop-blur-md transition-transform hover:scale-105 whitespace-nowrap cursor-pointer ${isSelected
                     ? 'bg-[#213B0C]/85 text-[#FAFBF5]'
                     : 'bg-white/65 text-[#1D2C11]'
-                }`}
+                  }`}
               >
                 <span className="text-[11.5px] font-bold leading-tight tracking-tight">
                   {zonePhys.zone_code}
                 </span>
                 <span
-                  className={`text-[10.5px] font-medium leading-tight tabular-nums ${
-                    isSelected ? 'text-[#DCE9C0]' : 'text-[#58654E]'
-                  }`}
+                  className={`text-[10.5px] font-medium leading-tight tabular-nums ${isSelected ? 'text-[#DCE9C0]' : 'text-[#58654E]'
+                    }`}
                 >
                   {layerSubLabel}
                 </span>
@@ -850,6 +864,26 @@ const TerrainDiorama3D = forwardRef<
         })}
       </div>
     </div>
+
+      {/* Kompas Utara (N) Dinamis di Kiri Atas Canvas (Selalu tetap menempel di sudut kiri viewport) */ }
+  <div
+    aria-label="Indikator arah utara"
+    className="pointer-events-none absolute left-4 top-[70px] z-20 flex h-11 w-11 flex-col items-center justify-center rounded-full bg-white/55 shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md"
+  >
+    <span className="text-[10px] font-bold leading-none text-[#1F241D]">
+      N
+    </span>
+    <div
+      ref={compassArrowRef}
+      className="mt-0.5 flex h-5 w-5 items-center justify-center transition-transform duration-75"
+    >
+      <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+        <path d="M12 2L16.5 13H7.5L12 2Z" fill="#2E3629" />
+        <path d="M12 22L7.5 13H16.5L12 22Z" fill="#B5C2AA" />
+      </svg>
+    </div>
+  </div>
+    </div >
   );
 });
 

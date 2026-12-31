@@ -72,11 +72,11 @@ const LAYER_TABS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'komoditas', label: 'Komoditas', icon: Layers },
-  { id: 'elevasi', label: 'Elevasi (mdpl)', icon: Mountain },
-  { id: 'kelembapan', label: 'Kelembapan', icon: Droplets },
-  { id: 'drainase', label: 'Drainase', icon: Waves },
-];
+    { id: 'komoditas', label: 'Komoditas', icon: Layers },
+    { id: 'elevasi', label: 'Elevasi (mdpl)', icon: Mountain },
+    { id: 'kelembapan', label: 'Kelembapan', icon: Droplets },
+    { id: 'drainase', label: 'Drainase', icon: Waves },
+  ];
 
 const LEGEND_BY_LAYER: Record<
   SpatialLayerMode,
@@ -117,6 +117,7 @@ export default function FarmWorkspaceStage2({
 }: FarmWorkspaceStage2Props) {
   const dioramaRef = useRef<TerrainDioramaHandle | null>(null);
   const viewportContainerRef = useRef<HTMLDivElement | null>(null);
+  const workspaceRowRef = useRef<HTMLDivElement | null>(null);
 
   const selectedZoneId = useFarmStore((s) => s.selectedZoneId);
   const setSelectedZoneId = useFarmStore((s) => s.setSelectedZoneId);
@@ -137,6 +138,7 @@ export default function FarmWorkspaceStage2({
   const [showSoilLayers, setShowSoilLayers] = useState(true);
   const [soilDepth, setSoilDepth] = useState(0.9);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [base3DWidth, setBase3DWidth] = useState<number | null>(null);
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzeStep, setAnalyzeStep] = useState<string | null>(null);
@@ -157,6 +159,32 @@ export default function FarmWorkspaceStage2({
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
+
+  useEffect(() => {
+    const el = workspaceRowRef.current;
+    if (!el) return;
+
+    const updateBaseWidth = () => {
+      if (window.innerWidth < 1024 || document.fullscreenElement) {
+        setBase3DWidth(null);
+        return;
+      }
+      const rowWidth = el.clientWidth;
+      const inspectorWidth = window.innerWidth >= 1280 ? 440 : 400;
+      const nextWidth = Math.max(480, Math.round(rowWidth - inspectorWidth - 20));
+      setBase3DWidth((prev) => (prev === nextWidth ? prev : nextWidth));
+    };
+
+    updateBaseWidth();
+    const observer = new ResizeObserver(updateBaseWidth);
+    observer.observe(el);
+    window.addEventListener('resize', updateBaseWidth);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateBaseWidth);
+    };
+  }, [isFullscreen]);
 
   const handleToggleFullscreen = async () => {
     try {
@@ -418,321 +446,349 @@ export default function FarmWorkspaceStage2({
           </div>
         )}
 
-        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-          {/* ================= KOLOM 1: VIEWPORT 3D (OTOMATIS MENGECIL) ================= */}
-          <section className="flex min-h-[500px] min-w-0 flex-1 flex-col transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:min-h-0">
             <div
-              ref={viewportContainerRef}
-              className="relative min-h-[460px] flex-1 overflow-hidden rounded-3xl bg-[#DCE8CA] shadow-[0_6px_24px_-6px_rgba(34,58,16,0.12)]"
+              ref={workspaceRowRef}
+              className="flex min-h-0 flex-1 flex-col lg:flex-row"
             >
-              <TerrainDiorama3D
-                ref={dioramaRef}
-                farm={farm}
-                sceneState={activeScene}
-                selectedZoneId={activeZone.zone_code}
-                activeLayer={activeLayer}
-                showSoilLayers={showSoilLayers}
-                soilDepth={soilDepth}
-                onSelectZone={(id) => setSelectedZoneId(id)}
-              />
-
-              {/* Floating Top Bar di Dalam Peta */}
-              <div className="pointer-events-none absolute left-4 right-4 top-4 z-20 flex flex-wrap items-center justify-between gap-2">
+              {/* ================= KOLOM 1: VIEWPORT 3D (MENGIKUTI SLIDE PANEL DENGAN 60 FPS SMOOTH) ================= */}
+              <section className="flex min-h-[500px] min-w-0 flex-1 flex-col lg:min-h-0">
                 <div
-                  className={cx(
-                    'pointer-events-auto inline-flex flex-nowrap items-center overflow-x-auto rounded-2xl bg-white/55 p-1 shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md',
-                    isWhatIfOpen ? 'gap-0.5' : 'gap-1'
-                  )}
+                  ref={viewportContainerRef}
+                  className="relative min-h-[460px] flex-1 overflow-hidden rounded-3xl bg-[#DCE8CA] shadow-[0_6px_24px_-6px_rgba(34,58,16,0.12)]"
                 >
-                  {LAYER_TABS.map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = activeLayer === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        title={tab.label}
-                        onClick={() => setActiveLayer(tab.id)}
+                  <TerrainDiorama3D
+                    ref={dioramaRef}
+                    farm={farm}
+                    sceneState={activeScene}
+                    selectedZoneId={activeZone.zone_code}
+                    activeLayer={activeLayer}
+                    showSoilLayers={showSoilLayers}
+                    soilDepth={soilDepth}
+                    stableCanvasWidth={isFullscreen ? null : base3DWidth}
+                    isCompactViewport={
+                      isWhatIfOpen && !isFullscreen && base3DWidth !== null
+                    }
+                    onSelectZone={(id) => setSelectedZoneId(id)}
+                  />
+
+                  {/* Floating Top Bar di Dalam Peta */}
+                  <div className="pointer-events-none absolute left-4 right-4 top-4 z-20 flex flex-wrap items-center justify-between gap-2">
+                    <div
+                      className={cx(
+                        'pointer-events-auto inline-flex flex-nowrap items-center overflow-x-auto rounded-2xl bg-white/55 p-1 shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md',
+                        isWhatIfOpen ? 'gap-0.5' : 'gap-1'
+                      )}
+                    >
+                      {LAYER_TABS.map((tab) => {
+                        const Icon = tab.icon;
+                        const isActive = activeLayer === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            title={tab.label}
+                            onClick={() => setActiveLayer(tab.id)}
+                            className={cx(
+                              'inline-flex shrink-0 items-center whitespace-nowrap rounded-xl font-semibold transition-all cursor-pointer',
+                              isWhatIfOpen
+                                ? 'gap-1 px-2.5 py-1.5 text-[11px]'
+                                : 'gap-1.5 px-3.5 py-1.5 text-xs',
+                              isActive
+                                ? 'bg-[#2D5512]/95 text-white shadow-sm'
+                                : 'text-[#243419] hover:bg-white/60 hover:text-[#1D2C11]'
+                            )}
+                          >
+                            <Icon className="h-3.5 w-3.5 shrink-0" />
+                            <span>{tab.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Analyze & Plan Button: morph halus jadi bulat petir saat panel PANDU terbuka */}
+                    <button
+                      type="button"
+                      disabled={isAnalyzing}
+                      title={isAnalyzing ? 'Menganalisis...' : 'Mulai Analisis'}
+                      aria-label={isAnalyzing ? 'Menganalisis...' : 'Mulai Analisis'}
+                      onClick={() => void handleAnalyzePlan()}
+                      className={cx(
+                        'group pointer-events-auto inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-[#2D5512]/88 text-xs font-bold tracking-tight text-white backdrop-blur-md transition-[width,padding,transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#23430D]/95 active:translate-y-0 active:scale-[0.98] disabled:opacity-60 cursor-pointer',
+                        isWhatIfOpen ? 'ml-auto w-9 px-0' : 'px-4',
+                        !isAnalyzing && 'animate-analyze-glow'
+                      )}
+                    >
+                      {isAnalyzing ? (
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                      ) : (
+                    <Zap
+                      className={cx(
+                        'shrink-0 text-[#C8F169] transition-all duration-300',
+                        isWhatIfOpen ? 'h-4 w-4' : 'h-3.5 w-3.5'
+                      )}
+                    />
+                      )}
+                      <span
                         className={cx(
-                          'inline-flex shrink-0 items-center whitespace-nowrap rounded-xl font-semibold transition-all cursor-pointer',
+                          'overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
                           isWhatIfOpen
-                            ? 'gap-1 px-2.5 py-1.5 text-[11px]'
-                            : 'gap-1.5 px-3.5 py-1.5 text-xs',
-                          isActive
-                            ? 'bg-[#2D5512]/95 text-white shadow-sm'
-                            : 'text-[#243419] hover:bg-white/60 hover:text-[#1D2C11]'
+                            ? 'ml-0 max-w-0 opacity-0'
+                            : 'ml-1.5 max-w-[120px] opacity-100'
                         )}
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Analyze & Plan Button: otomatis berubah jadi bulat petir saat panel PANDU terbuka */}
-                <button
-                  type="button"
-                  disabled={isAnalyzing}
-                  title={isAnalyzing ? 'Menganalisis...' : 'Mulai Analisis'}
-                  aria-label={isAnalyzing ? 'Menganalisis...' : 'Mulai Analisis'}
-                  onClick={() => void handleAnalyzePlan()}
-                  className={cx(
-                    'group pointer-events-auto inline-flex shrink-0 items-center justify-center rounded-full bg-[#2D5512]/88 text-xs font-bold tracking-tight text-white backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#23430D]/95 active:translate-y-0 active:scale-[0.98] disabled:opacity-60 cursor-pointer',
-                    isWhatIfOpen
-                      ? 'ml-auto h-9 w-9 p-0'
-                      : 'gap-1.5 px-4 py-2',
-                    !isAnalyzing && 'animate-analyze-glow'
-                  )}
-                >
-                  {isAnalyzing ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      {!isWhatIfOpen && <span>Menganalisis...</span>}
-                    </>
-                  ) : (
-                    <>
-                      <Zap
-                        className={cx(
-                          'text-[#C8F169]',
-                          isWhatIfOpen ? 'h-4 w-4' : 'h-3.5 w-3.5'
-                        )}
-                      />
-                      {!isWhatIfOpen && <span>Mulai Analisis</span>}
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {/* Floating Progress Banner saat Analisis berjalan */}
-              {isAnalyzing && analyzeStep && (
-                <div className="pointer-events-none absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-full bg-white/70 px-4 py-1.5 text-xs font-semibold text-[#2D5512] shadow-[0_8px_24px_-6px_rgba(29,44,17,0.16)] backdrop-blur-md">
-                  <span className="inline-flex items-center gap-2">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    {analyzeStep}
-                  </span>
-                </div>
-              )}
-
-              {/* Floating Vertical Toolbar Kanan */}
-              <div className="absolute right-4 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1.5 rounded-2xl bg-white/55 p-1.5 shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md">
-                <button
-                  type="button"
-                  title="Sudut Isometrik 3D"
-                  aria-label="Sudut Isometrik 3D"
-                  onClick={() => dioramaRef.current?.setIsometricView()}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#243419] transition-colors hover:bg-white/70 hover:text-[#2D5512] cursor-pointer"
-                >
-                  <Box className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  title={
-                    showSoilLayers
-                      ? 'Sembunyikan Lapisan Tanah'
-                      : 'Tampilkan Lapisan Tanah'
-                  }
-                  aria-label="Toggle Lapisan Tanah"
-                  onClick={() => setShowSoilLayers((prev) => !prev)}
-                  className={cx(
-                    'flex h-9 w-9 items-center justify-center rounded-xl transition-colors cursor-pointer',
-                    showSoilLayers
-                      ? 'bg-[#2D5512]/95 text-white shadow-xs'
-                      : 'text-[#243419] hover:bg-white/70 hover:text-[#2D5512]'
-                  )}
-                >
-                  <Layers className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  title={isFullscreen ? 'Keluar Fullscreen' : 'Fullscreen Peta'}
-                  aria-label="Toggle Fullscreen"
-                  onClick={() => void handleToggleFullscreen()}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#243419] transition-colors hover:bg-white/70 hover:text-[#2D5512] cursor-pointer"
-                >
-                  {isFullscreen ? (
-                    <Minimize2 className="h-4 w-4" />
-                  ) : (
-                    <Maximize2 className="h-4 w-4" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  title={`Fokus ke ${activeZone.zone_code}`}
-                  aria-label="Fokus ke zona terpilih"
-                  onClick={() =>
-                    dioramaRef.current?.focusZone(activeZone.zone_code)
-                  }
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#243419] transition-colors hover:bg-white/70 hover:text-[#2D5512] cursor-pointer"
-                >
-                  <Crosshair className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Floating Bottom Controls di dalam canvas */}
-              <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20 flex flex-col gap-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full bg-white/55 px-4 py-2 shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md">
-                    <Layers className="h-3.5 w-3.5 text-[#2D5512]" />
-                    <span className="text-xs font-semibold text-[#1D2C11]">
-                      Kedalaman
-                    </span>
-                    <input
-                      type="range"
-                      min={0.45}
-                      max={2.0}
-                      step={0.05}
-                      value={soilDepth}
-                      disabled={!showSoilLayers}
-                      onChange={(e) => setSoilDepth(Number(e.target.value))}
-                      className="h-1.5 w-24 cursor-pointer accent-[#2D5512] disabled:opacity-40"
-                    />
-                    <span className="min-w-[38px] text-xs font-semibold text-[#3C4B32] tabular-nums">
-                      {soilDepth.toFixed(1)} m
-                    </span>
+                        {isAnalyzing ? 'Menganalisis...' : 'Mulai Analisis'}
+                      </span>
+                    </button>
                   </div>
 
-                  <div className="pointer-events-auto flex items-center gap-2">
+                  {/* Floating Progress Banner saat Analisis berjalan */}
+                  {isAnalyzing && analyzeStep && (
+                    <div className="pointer-events-none absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-full bg-white/70 px-4 py-1.5 text-xs font-semibold text-[#2D5512] shadow-[0_8px_24px_-6px_rgba(29,44,17,0.16)] backdrop-blur-md">
+                      <span className="inline-flex items-center gap-2">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        {analyzeStep}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Floating Vertical Toolbar Kanan */}
+                  <div className="absolute right-4 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1.5 rounded-2xl bg-white/55 p-1.5 shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md">
                     <button
                       type="button"
-                      onClick={() => dioramaRef.current?.setTopView()}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white/55 px-3.5 py-2 text-xs font-semibold text-[#1D2C11] shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md transition-colors hover:bg-white/80 cursor-pointer"
+                      title="Sudut Isometrik 3D"
+                      aria-label="Sudut Isometrik 3D"
+                      onClick={() => dioramaRef.current?.setIsometricView()}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[#243419] transition-colors hover:bg-white/70 hover:text-[#2D5512] cursor-pointer"
                     >
-                      <Mountain className="h-3.5 w-3.5 text-[#2D5512]" />
-                      <span>Tampilan Atas (2D)</span>
+                      <Box className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => dioramaRef.current?.resetCamera()}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white/55 px-3.5 py-2 text-xs font-semibold text-[#1D2C11] shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md transition-colors hover:bg-white/80 cursor-pointer"
+                      title={
+                        showSoilLayers
+                          ? 'Sembunyikan Lapisan Tanah'
+                          : 'Tampilkan Lapisan Tanah'
+                      }
+                      aria-label="Toggle Lapisan Tanah"
+                      onClick={() => setShowSoilLayers((prev) => !prev)}
+                      className={cx(
+                        'flex h-9 w-9 items-center justify-center rounded-xl transition-colors cursor-pointer',
+                        showSoilLayers
+                          ? 'bg-[#2D5512]/95 text-white shadow-xs'
+                          : 'text-[#243419] hover:bg-white/70 hover:text-[#2D5512]'
+                      )}
                     >
-                      <Camera className="h-3.5 w-3.5 text-[#2D5512]" />
-                      <span>Reset Kamera</span>
+                      <Layers className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      title={isFullscreen ? 'Keluar Fullscreen' : 'Fullscreen Peta'}
+                      aria-label="Toggle Fullscreen"
+                      onClick={() => void handleToggleFullscreen()}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[#243419] transition-colors hover:bg-white/70 hover:text-[#2D5512] cursor-pointer"
+                    >
+                      {isFullscreen ? (
+                        <Minimize2 className="h-4 w-4" />
+                      ) : (
+                        <Maximize2 className="h-4 w-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      title={`Fokus ke ${activeZone.zone_code}`}
+                      aria-label="Fokus ke zona terpilih"
+                      onClick={() =>
+                        dioramaRef.current?.focusZone(activeZone.zone_code)
+                      }
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[#243419] transition-colors hover:bg-white/70 hover:text-[#2D5512] cursor-pointer"
+                    >
+                      <Crosshair className="h-4 w-4" />
                     </button>
                   </div>
+
+                  {/* Floating Bottom Controls di dalam canvas */}
+                  <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20 flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full bg-white/55 px-4 py-2 shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md">
+                        <Layers className="h-3.5 w-3.5 text-[#2D5512]" />
+                        <span className="text-xs font-semibold text-[#1D2C11]">
+                          Kedalaman
+                        </span>
+                        <input
+                          type="range"
+                          min={0.45}
+                          max={2.0}
+                          step={0.05}
+                          value={soilDepth}
+                          disabled={!showSoilLayers}
+                          onChange={(e) => setSoilDepth(Number(e.target.value))}
+                          className="h-1.5 w-24 cursor-pointer accent-[#2D5512] disabled:opacity-40"
+                        />
+                        <span className="min-w-[38px] text-xs font-semibold text-[#3C4B32] tabular-nums">
+                          {soilDepth.toFixed(1)} m
+                        </span>
+                      </div>
+
+                      <div className="pointer-events-auto flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => dioramaRef.current?.setTopView()}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white/55 px-3.5 py-2 text-xs font-semibold text-[#1D2C11] shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md transition-colors hover:bg-white/80 cursor-pointer"
+                        >
+                          <Mountain className="h-3.5 w-3.5 text-[#2D5512]" />
+                          <span>Tampilan Atas (2D)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => dioramaRef.current?.resetCamera()}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white/55 px-3.5 py-2 text-xs font-semibold text-[#1D2C11] shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md transition-colors hover:bg-white/80 cursor-pointer"
+                        >
+                          <Camera className="h-3.5 w-3.5 text-[#2D5512]" />
+                          <span>Reset Kamera</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Strip Legenda Dinamis */}
+                    <div className="pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl bg-white/55 px-4 py-2 text-[11.5px] font-medium text-[#243419] shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md">
+                      {activeLegend.map((item) => (
+                        <span
+                          key={item.label}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: item.color }}
+                          />
+                          <span>{item.label}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 </div>
+              </section>
 
-                {/* Strip Legenda Dinamis */}
-                <div className="pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl bg-white/55 px-4 py-2 text-[11.5px] font-medium text-[#243419] shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md">
-                  {activeLegend.map((item) => (
-                    <span
-                      key={item.label}
-                      className="inline-flex items-center gap-1.5"
-                    >
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span>{item.label}</span>
-                    </span>
-                  ))}
+              {/* ================= KOLOM 2: ANALISIS ZONA (LEBAR BERSIH 400–440px, TANPA TERPOTONG PADDING) ================= */}
+              <aside className="mt-5 flex min-h-0 min-w-0 shrink-0 flex-col lg:ml-5 lg:mt-0 lg:w-[400px] xl:w-[440px]">
+                <div
+                  data-lenis-prevent
+                  className="panel-scroll min-h-0 flex-1 lg:overflow-y-auto lg:pr-1"
+                >
+                  <ZoneInspectorPanel
+                    farm={farm}
+                    activeScene={activeScene}
+                    activeZone={activeZone}
+                    zoneAI={activeZoneAI}
+                    analyzeLatencySec={analyzeLatencySec}
+                    onSelectZone={(id) => setSelectedZoneId(id)}
+                    onSwapAlternative={handleApplyAlternativeCrop}
+                    onExportBrief={handleOpenBriefModal}
+                  />
                 </div>
-              </div>
-            </div>
-          </section>
+              </aside>
 
-          {/* ================= KOLOM 2: ANALISIS ZONA (LEBAR BERSIH 400–440px, TANPA TERPOTONG PADDING) ================= */}
-          <aside className="mt-5 flex min-h-0 min-w-0 shrink-0 flex-col lg:ml-5 lg:mt-0 lg:w-[400px] xl:w-[440px]">
-            <div
-              data-lenis-prevent
-              className="panel-scroll min-h-0 flex-1 lg:overflow-y-auto lg:pr-1"
-            >
-              <ZoneInspectorPanel
-                farm={farm}
-                activeScene={activeScene}
-                activeZone={activeZone}
-                zoneAI={activeZoneAI}
-                analyzeLatencySec={analyzeLatencySec}
-                onSelectZone={(id) => setSelectedZoneId(id)}
-                onSwapAlternative={handleApplyAlternativeCrop}
-                onExportBrief={handleOpenBriefModal}
-              />
+              {/* ================= KOLOM 3: DISKUSI DENGAN PANDU (SLIDE HALUS TANPA REFLOW) ================= */}
+              <aside
+                role="dialog"
+                aria-label="Diskusi dengan PANDU"
+                aria-hidden={!isWhatIfOpen}
+                className={cx(
+                  'flex min-w-0 shrink-0 flex-col overflow-hidden transition-[width,margin,opacity,max-height] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,opacity] lg:min-h-0',
+                  isWhatIfOpen
+                    ? 'mt-5 max-h-[600px] opacity-100 lg:ml-5 lg:mt-0 lg:max-h-none lg:w-[340px] xl:w-[360px]'
+                    : 'pointer-events-none max-h-0 opacity-0 lg:ml-0 lg:max-h-none lg:w-0'
+                )}
+              >
+                <div
+                  className={cx(
+                'flex h-full min-h-[420px] w-full shrink-0 flex-1 flex-col transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform lg:min-h-0 lg:w-[340px] xl:w-[360px]',
+                    isWhatIfOpen ? 'translate-x-0' : 'translate-x-5'
+                  )}
+                >
+                  <WhatIfSimulatorPanel
+                    farm={farm}
+                    activeScene={activeScene}
+                    selectedZoneId={activeZone.zone_code}
+                    history={whatIfHistory}
+                    isRunning={isRunningWhatIf}
+                    runningStep={whatIfStep}
+                    onSubmitPrompt={(prompt, forceRegenerate) =>
+                      void handleSubmitWhatIf(prompt, forceRegenerate)
+                    }
+                    onResetSimulation={() => resetWhatIfToBase(farm.id)}
+                    onApplyAlternative={handleApplyAlternativeCrop}
+                    onClose={() => setIsWhatIfOpen(false)}
+                  />
+                </div>
+              </aside>
             </div>
-          </aside>
+          </main>
 
-          {/* ================= KOLOM 3: DISKUSI DENGAN PANDU (SLIDE SMOOTH, TANPA TERPOTONG PADDING) ================= */}
-          <aside
-            role="dialog"
-            aria-label="Diskusi dengan PANDU"
-            aria-hidden={!isWhatIfOpen}
+      {/* Floating Round Trigger Button PANDU + Custom Compact Tooltip Pop-up */}
+      <div className="group fixed bottom-6 right-6 z-50 flex items-center">
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute right-full mr-3 flex items-center gap-2 whitespace-nowrap rounded-full border border-[#DCE5D5] bg-white/95 px-3 py-1.5 text-[11.5px] font-semibold tracking-tight text-[#1D2C11] shadow-[0_8px_22px_-6px_rgba(29,44,17,0.22)] backdrop-blur-md opacity-0 translate-x-1.5 scale-95 transition-all duration-200 ease-out group-hover:translate-x-0 group-hover:scale-100 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:scale-100 group-focus-within:opacity-100"
+        >
+          <span
             className={cx(
-              'flex min-w-0 shrink-0 flex-col overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:min-h-0',
-              isWhatIfOpen
-                ? 'mt-5 max-h-[600px] opacity-100 lg:ml-5 lg:mt-0 lg:max-h-none lg:w-[340px] xl:w-[360px]'
-                : 'pointer-events-none max-h-0 opacity-0 lg:ml-0 lg:max-h-none lg:w-0'
+              'h-1.5 w-1.5 shrink-0 rounded-full',
+              isWhatIfOpen ? 'bg-[#7A8772]' : 'bg-[#4E943B]'
             )}
-          >
-            <div
-              className={cx(
-                'flex h-full min-h-[420px] min-w-[320px] flex-1 flex-col transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:min-h-0',
-                isWhatIfOpen ? 'translate-x-0' : 'translate-x-6'
-              )}
-            >
-              <WhatIfSimulatorPanel
-                farm={farm}
-                activeScene={activeScene}
-                selectedZoneId={activeZone.zone_code}
-                history={whatIfHistory}
-                isRunning={isRunningWhatIf}
-                runningStep={whatIfStep}
-                onSubmitPrompt={(prompt, forceRegenerate) =>
-                  void handleSubmitWhatIf(prompt, forceRegenerate)
-                }
-                onResetSimulation={() => resetWhatIfToBase(farm.id)}
-                onApplyAlternative={handleApplyAlternativeCrop}
-                onClose={() => setIsWhatIfOpen(false)}
-              />
-            </div>
-          </aside>
-        </div>
-      </main>
-
-      {/* Floating Round Trigger Button dengan Logo Petak.in */}
-      <button
-        type="button"
-        onClick={() => setIsWhatIfOpen((prev) => !prev)}
-        aria-label={
-          isWhatIfOpen ? 'Tutup diskusi PANDU' : 'Buka diskusi PANDU'
-        }
-        title="Diskusi dengan PANDU"
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border border-[#DCE5D5] bg-white shadow-[0_12px_28px_-6px_rgba(29,44,17,0.28)] transition-all hover:scale-105 hover:border-[#2D5512]/50 hover:shadow-[0_16px_34px_-8px_rgba(29,44,17,0.34)] active:scale-95 cursor-pointer"
-      >
-        {isWhatIfOpen ? (
-          <X className="h-5 w-5 text-[#2D5512]" />
-        ) : (
-          <img
-            src="/logo%20petak.in.svg"
-            alt="PANDU"
-            className="h-8 w-8 object-contain"
           />
-        )}
-        {!isWhatIfOpen && whatIfHistory.length > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#2D5512] px-1 text-[10px] font-bold text-white shadow-sm tabular-nums">
-            {whatIfHistory.length}
-          </span>
-        )}
-      </button>
+          <span>{isWhatIfOpen ? 'Tutup PANDU' : 'Diskusi dengan PANDU'}</span>
+          <span
+            aria-hidden="true"
+            className="absolute -right-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-r border-t border-[#DCE5D5] bg-white/95"
+          />
+        </div>
 
-      <DecisionBriefModal
-        isOpen={isBriefModalOpen}
-        farm={farm}
-        scene={activeScene}
-        whatIfHistory={whatIfHistory}
-        snapshotDataUrl={briefSnapshotUrl}
-        activeLayerLabel={activeLayerLabel}
-        isAnalyzing={isAnalyzing}
-        onClose={() => setIsBriefModalOpen(false)}
-        onRefreshSnapshot={handleRefreshSnapshot}
-        onRunAnalyze={async () => {
-          const nextScene = await handleAnalyzePlan();
-          if (nextScene) {
-            setTimeout(() => {
-              handleRefreshSnapshot();
-            }, 220);
+        <button
+          type="button"
+          onClick={() => setIsWhatIfOpen((prev) => !prev)}
+          aria-label={
+            isWhatIfOpen ? 'Tutup diskusi PANDU' : 'Diskusi dengan PANDU'
           }
-          return nextScene;
-        }}
-      />
+          className="relative flex h-14 w-14 items-center justify-center rounded-full border border-[#DCE5D5] bg-white shadow-[0_12px_28px_-6px_rgba(29,44,17,0.28)] transition-all duration-200 hover:scale-105 hover:border-[#2D5512]/50 hover:shadow-[0_16px_34px_-8px_rgba(29,44,17,0.34)] active:scale-95 cursor-pointer"
+        >
+          {isWhatIfOpen ? (
+            <X className="h-5 w-5 text-[#2D5512]" />
+          ) : (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src="/logo%20petak.in.svg"
+              alt="PANDU"
+              className="h-8 w-8 object-contain"
+            />
+          )}
+          {!isWhatIfOpen && whatIfHistory.length > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#2D5512] px-1 text-[10px] font-bold text-white shadow-sm tabular-nums">
+              {whatIfHistory.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+        <DecisionBriefModal
+          isOpen={isBriefModalOpen}
+          farm={farm}
+          scene={activeScene}
+          whatIfHistory={whatIfHistory}
+          snapshotDataUrl={briefSnapshotUrl}
+          activeLayerLabel={activeLayerLabel}
+          isAnalyzing={isAnalyzing}
+          onClose={() => setIsBriefModalOpen(false)}
+          onRefreshSnapshot={handleRefreshSnapshot}
+          onRunAnalyze={async () => {
+            const nextScene = await handleAnalyzePlan();
+            if (nextScene) {
+              setTimeout(() => {
+                handleRefreshSnapshot();
+              }, 220);
+            }
+            return nextScene;
+          }}
+        />
     </div>
   );
 }
