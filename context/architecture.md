@@ -1,73 +1,84 @@
 # Architecture Context
 
+Versi 3.1 · 1 Januari 2027 · Disinkronkan dengan implementasi aktual `frontend/`
+
 ## Stack
 
-| Layer | Technology | Role |
-| --- | --- | --- |
-| Framework | Next.js (App Router) + TypeScript (`.tsx`) | Web application shell, Clerk route middleware, mockup `/register` page, multi-land dashboard, and SSE `fetch` client |
-| Auth | Clerk | Real user authentication (`login`/`logout`), session management, and JWT verification (`sub` claim) for both Next.js and FastAPI (no guest bypass; `/register` is UI-only mockup) |
-| 2D Mapping | Leaflet (`react-leaflet` v5, `ssr: false`) | Address geocoding redirect and 4-point polygon (`rectangle`/convex quad) drawing for new farms |
-| UI & Styling | Tailwind CSS + `shadcn/ui` + Lucide React | Responsive layout shell (final visual design WIP by UI/UX team), skeleton loaders, step loaders, and stroke-based iconography |
-| Client State | Zustand | Atomic client state for active `SceneState`, selected `zone_id`, layer toggles, L0 *What-If* cache, and SSE reasoning logs |
-| 3D Rendering | Three.js / React Three Fiber (R3F) + `@react-three/drei` | Procedural low-poly **volumetric** terrain diorama (flat-shaded triangular mesh, 4-strata soil side walls, *Depth Control*, *Soil Layer Toggle*), `InstancedMesh` crops, camera presets (*Reset* / *2D-like*), and `<Html>` warning pins |
-| PDF Export | `@react-pdf/renderer` *(fallback: `react-to-print`)* | Client-side generation of A4 Portrait 2-page light-mode **Decision Brief** PDF with on-demand WebGL snapshot (no approval/sign-off block) |
-| Backend API | FastAPI (Python — *Zero-GDAL* runtime) | Authenticated REST endpoints, Clerk JWT validation, Open-Meteo Elevation proxy (`httpx`), and SSE streaming (`StreamingResponse`, `text/event-stream`) |
-| Agentic AI | LangGraph / LangChain + Google Gemini API | Two bounded workflow graphs (`analyze_graph.py` & `what_if_graph.py`), parallel data fetching, 3-layer input guardrail, and structured JSON output |
-| Validation | Pydantic (Backend) + TypeScript Interfaces (Frontend) | Single-source-of-truth contract enforcing `SceneResponse`, `ScenePatch`, `ZoneState`, and `WarningPin` |
-| Database | Supabase (PostgreSQL + PostGIS Vector) | PostGIS `geometry(Polygon, 4326)` for farm boundaries, `soil_reference_grid` nearest-neighbor lookup, seeded master tables (`agronomy_rules`, `market_trends`), `what_if_cache` (L1/L2), and optional `saved_scenarios` |
-| Deployment | Vercel (Frontend) + Railway / Render / HF Spaces via Docker (Backend) | Production hosting for web app and lightweight containerized FastAPI agent service |
+| Layer | Technology | Role | Status |
+| --- | --- | --- | --- |
+| Framework | Next.js 16.5 (App Router) + React 19 + TypeScript (`.tsx`) | Landing page (`/`), auth split layout (`/sign-in`, `/sign-up`), Stage 1 setup & multi-lahan (`/dashboard`), Stage 2 workspace 3D (`/dashboard/[farmId]`), & klien SSE `fetch` | `[EXIST]` |
+| Auth | Clerk *(target produksi)* / Cookie sesi lokal sementara (`petakin_session`) | Target: autentikasi riil (`login`/`logout`), `frontend/middleware.ts`, & verifikasi JWT (`sub` claim) di FastAPI (tanpa *guest bypass*). Saat ini `@clerk/nextjs` & `middleware.ts` belum terpasang di FE | `[PLANNED]` (Clerk) / `[EXIST]` (UI Auth) |
+| 2D Mapping | Leaflet (`leaflet` 1.9 + `react-leaflet` v5, `ssr: false`) | Geocoding alamat (`Nominatim` → `Photon` → referensi lokal), basemap Satelit/OSM, & poligon 4 titik cembung sinkron 2 arah dengan 4 input koordinat | `[EXIST]` |
+| UI & Styling | Tailwind CSS v4 (`@tailwindcss/turbopack`), Lucide React, `lenis` | Desain *Light Mode* hijau-krem organik (`globals.css`), *smooth scroll* (`Lenis`), komponen kustom responsif (`shadcn/ui` belum diinisialisasi) | `[EXIST]` |
+| Client State | Zustand 5 (`useFarmStore`) | State atomik daftar `farms`, `activeFarmId`, `selectedZoneId`, `baseSceneByFarm`, `activeSceneByFarm`, `whatIfHistoryByFarm`, cache L0 *What-If*, `swapZoneAlternative()`, & `resetStore()` | `[EXIST]` |
+| 3D Rendering | Three.js 0.188 + `@react-three/fiber` v9 + `@react-three/drei` v10 | Diorama 3D *low-poly* bervolume (*flat-shaded triangular mesh*, 4 pita dinding tanah bertekstur *grain*, tutup bawah, *Depth Control*, *Soil Layer Toggle*), `InstancedMesh` tanaman (siap slot `.glb`), 4 layer spasial, preset kamera, kompas, & proyeksi label/pin risiko | `[EXIST]` |
+| PDF & Report Export | `@react-pdf/renderer` v4 | Ekspor **Decision Brief** PDF A4 Portrait 2 halaman *light mode* dengan *snapshot* WebGL *on-demand* (tanpa blok tanda tangan) + ekspor Markdown (`.md`) | `[EXIST]` |
+| Backend API | FastAPI (Python — *Zero-GDAL* runtime) | Endpoint REST terproteksi, verifikasi JWT Clerk, proxy Open-Meteo Elevation (`httpx`), & SSE streaming (`StreamingResponse`, `text/event-stream`) | `[PLANNED]` |
+| Agentic AI | LangGraph / LangChain + Google Gemini API | Dua graf terikat (`analyze_graph.py` & `what_if_graph.py`), parallel data fetching, 3-layer input guardrail, & structured JSON output | `[PLANNED]` |
+| Validation | Pydantic (Backend) + TypeScript Interfaces (`frontend/types/scene.ts`) | Kontrak tunggal untuk `FarmRecord`, `SceneResponse`, `ScenePatch`, `ZoneState`, `CropOption`, dan `WarningPin` | `[EXIST]` (FE) / `[PLANNED]` (BE) |
+| Database | Supabase (PostgreSQL + PostGIS Vector) | `geometry(Polygon, 4326)` batas lahan, `soil_reference_grid` *nearest-neighbor* GiST, tabel master *read-only* (`agronomy_rules`, `market_trends`), `what_if_cache` (L1/L2), & opsional `saved_scenarios` | `[PLANNED]` |
+| Deployment | Vercel (Frontend) + Railway / Render / HF Spaces via Docker (Backend) | Production hosting untuk web app (`frontend/`) dan container FastAPI *Zero-GDAL* (`backend/`) | `[PLANNED]` |
 
 ## System Boundaries
 
-- `frontend/middleware.ts` — Clerk authentication middleware protecting workspace routes and redirecting unauthenticated visitors to `/sign-in` (keeps `/register` mockup public)
-- `frontend/app/(auth)/` — Clerk `<SignIn />` page (no guest bypass) and UI-only `/register` mockup page (no backend submission)
-- `frontend/app/` — Next.js App Router workspace shell, multi-farm dashboard (max 5 farms/account), and new-farm Leaflet page
-- `frontend/components/map/` — Client-only Leaflet 4-point polygon picker and address geocoding search (`Nominatim` on submit / `Photon`)
-- `frontend/components/scene/` — R3F procedural low-poly volumetric diorama (`Terrain Mesh`, `Zone Mesh` presets `1/2/3/4`, 4-strata `Side Wall` & `Soil Layer Mesh`, `Depth Control`, `InstancedMesh` crops, camera presets, on-demand WebGL snapshot capture, and `<Html>` warning pins)
-- `frontend/components/panels/` — Context & control panels (*Analyze & Plan*, SSE reasoning log, *Kenapa Zona Ini?* inspector, *What-If* chat with dynamic *Quick Prompts* & regenerate control; final UI placement follows UI/UX team)
-- `frontend/components/brief/` — `@react-pdf/renderer` **Decision Brief** A4 Portrait 2-page PDF document and preview modal
-- `frontend/components/ui/` — Protected generated UI primitives (`shadcn/ui`)
-- `frontend/types/` — Shared TypeScript interfaces mirroring backend Pydantic models (`scene.ts`, `brief.ts`)
-- `frontend/store/` — Zustand store managing active `SceneState`, `selectedZoneId`, `activeLayer`, `whatIfHistory`, L0 client cache (keyed by `clerk_user_id` + `farm_id`), and `resetStore()` on logout/user switch
-- `frontend/lib/` — SSE `fetch()` POST stream reader, Clerk token helper, and 2–3 locked **fallback JSON** simulation snapshots for demo resilience
-- `backend/api/` — Thin FastAPI routers, Clerk JWKS/JWT verification dependency, Open-Meteo Elevation helper, and SSE event formatter
-- `backend/agent/analyze_graph.py` — Bounded LangGraph workflow for initial *Analyze & Plan* synthesis (`manual` 1–4 crops or `auto_suggest`)
-- `backend/agent/what_if_graph.py` — Bounded LangGraph workflow for *What-If* simulation (L1 cache lookup → 3-layer `input_guardrail` → intent parsing → optional L2 cache lookup → deterministic delta scoring + alternative crop suggestions → synthesis → Pydantic validation & cache upsert)
-- `backend/tools/` — Isolated Python modules: Supabase PostGIS fetchers (`lookup_soil_characteristics`, `get_market_trends`, `get_agronomy_rules`), deterministic `scoring.py`, `guardrail.py`, and `what_if_cache.py`
-- `backend/schemas/` — Single-source-of-truth Pydantic schemas (`scene.py`)
-- `supabase/` — PostGIS migrations, RLS policies, composite FK constraints, `seed.sql` (1 seeded demo farm + `soil_reference_grid`), and `reset_seed.sql`
-- `scripts/preprocess_demnas.py` — Offline developer script using `Rasterio` locally (never in production Docker) to pre-cut DEMNAS GeoTIFF samples for seeded demo farms
+### Frontend (`frontend/`) — Mayoritas `[EXIST]`
+
+- `frontend/app/page.tsx` `[EXIST]` — Landing page produk (hero, cara kerja, keunggulan, `InteractiveLandPreview`, pengguna, kontak) dengan `SmoothScrollProvider` (`lenis`)
+- `frontend/app/(auth)/sign-in/page.tsx` & `sign-up/page.tsx` `[EXIST]` — Halaman masuk & daftar menggunakan `frontend/components/auth/AuthSplitLayout.tsx` (saat ini menulis cookie lokal `petakin_session=active`; siap diganti komponen Clerk di `/sign-in`)
+- `frontend/middleware.ts` `[PLANNED]` — Middleware proteksi rute Clerk untuk `/dashboard` & `/dashboard/[farmId]` (membiarkan `/` dan `/sign-up` tetap publik)
+- `frontend/app/dashboard/page.tsx` `[EXIST]` — Stage 1 (`FarmSetupStage1`): daftar multi-lahan (maks. 5 lahan/akun, diawali `farm_demo_01` *seeded*), form tambah lahan baru, geocoding alamat, 4 input koordinat sinkron 2 arah, 9 variasi `GridLayout`, pemilihan komoditas, & profil tanah otomatis
+- `frontend/app/dashboard/[farmId]/page.tsx` `[EXIST]` — Stage 2 (`FarmWorkspaceStage2`): ruang kerja 3D bervolume, 4 layer spasial, kontrol kamera glassmorphic, *Analyze & Plan*, panel *Analisis Zona*, panel slide **PANDU**, & modal *Decision Brief*
+- `frontend/components/map/FarmPolygonMap.tsx` `[EXIST]` — Peta 2D Leaflet (`ssr: false`) dengan toggle Satelit/OSM, 4 *vertex marker* geser, validasi `isConvexQuad`, & badge zona
+- `frontend/components/scene/TerrainDiorama3D.tsx` & `CropInstances.tsx` `[EXIST]` — Generator 3D *low-poly* bervolume R3F, 4 strata dinding tanah, tutup bawah, `InstancedMesh` tanaman (dengan `CROP_GLB_SLOTS` untuk `/models/*.glb`), proyeksi label/pin, kompas, & *snapshot* WebGL *on-demand*
+- `frontend/components/panels/ZoneInspectorPanel.tsx` & `WhatIfSimulatorPanel.tsx` `[EXIST]` — Panel *Analisis Zona* (gauge kesesuaian/risiko, profil tanah, tukar alternatif lokal) dan panel chat **PANDU** (*Quick Prompts* dinamis, badge cache L0/L1, tombol *Ulangi* & *Reset*, kartu penolakan guardrail, & `alternative_recommendations`)
+- `frontend/components/brief/DecisionBriefModal.tsx` & `DecisionBriefDocument.tsx` `[EXIST]` — Modal pratinjau + generator PDF A4 Portrait 2 halaman (`@react-pdf/renderer`) + ekspor Markdown (`.md`)
+- `frontend/components/ui/` `[PLANNED]` — Direktori primitif `shadcn/ui` jika kelak diinisialisasi (*Protected*)
+- `frontend/types/scene.ts` & `brief.ts` `[EXIST]` — Kontrak TypeScript klien (sumber sinkronisasi dengan `backend/schemas/scene.py`)
+- `frontend/store/useFarmStore.ts` `[EXIST]` — Zustand store (`useFarmStore`) mengelola `farms`, `activeSceneByFarm`, `baseSceneByFarm`, `whatIfHistoryByFarm`, cache L0 `whatIfCacheL0`, `swapZoneAlternative()`, & `resetStore()`
+- `frontend/lib/api/farms.ts` & `agent.ts` `[EXIST]` — Klien REST (`POST/DELETE /api/v1/farms`), klien SSE `fetch()` POST (`ReadableStream`), plus mode simulasi deterministik lokal (skoring, guardrail klien, `LOCAL_SOIL_REFERENCE_GRID`, Open-Meteo Elevation, Nominatim/Photon) saat `NEXT_PUBLIC_API_BASE_URL` belum dikonfigurasi
+- `frontend/lib/geo/polygon.ts` & `terrain3d.ts` `[EXIST]` — Utilitas geometri quad, subdivisi 9 layout, transformasi `geoQuadToWorldQuad` (`Y-up`), & builder geometri 3D
+- `frontend/lib/fallback/demoFallbacks.ts` `[EXIST]` — 3 snapshot *fallback* JSON tervalidasi (`FALLBACK_ANALYZE_SCENE`, `FALLBACK_WHATIF_SWAP_JAGUNG`, `FALLBACK_WHATIF_KEMARAU`) (*Protected*)
+
+### Backend, Database & Offline Scripts — `[PLANNED]`
+
+- `backend/api/` `[PLANNED]` — Router FastAPI tipis, verifikasi JWT Clerk JWKS, proxy Open-Meteo Elevation, & SSE formatter
+- `backend/agent/analyze_graph.py` `[PLANNED]` — Graf LangGraph untuk *Analyze & Plan* (`manual` 1–4 komoditas atau `auto_suggest`)
+- `backend/agent/what_if_graph.py` `[PLANNED]` — Graf LangGraph untuk *What-If* (**PANDU**): L1 cache → 3-layer `input_guardrail` → intent parsing → opsional L2 cache → skoring delta + `alternative_recommendations` → sintesis → validasi Pydantic & upsert cache
+- `backend/tools/` `[PLANNED]` — Modul Python terisolasi: fetcher PostGIS (`lookup_soil_characteristics`, `get_market_trends`, `get_agronomy_rules`), `scoring.py` deterministik, `guardrail.py`, & `what_if_cache.py`
+- `backend/schemas/scene.py` `[PLANNED]` — Kontrak tunggal Pydantic (`extra="forbid"`) (*Protected*)
+- `supabase/` `[PLANNED]` — Migrasi PostGIS, kebijakan RLS, *composite FK*, `seed.sql` (1 lahan demo + `soil_reference_grid`), & `reset_seed.sql` (*Protected*)
+- `scripts/preprocess_demnas.py` `[PLANNED]` — Skrip lokal *offline* (`Rasterio`, tidak masuk Docker produksi) untuk memotong sampel GeoTIFF DEMNAS
 
 ## Storage Model
 
-- **Supabase (PostgreSQL + PostGIS Vector) — 7 Tables:**
-  - `farms`: `id`, `clerk_user_id` (max 5/account), `soil_ref_id`, `name`, `address_query`, `boundary_geom` (`Polygon 4326`), `centroid_geom` (`Point 4326`), `area_hectares`, `elevation_grid_json`, `elevation_source` (`demnas_offline` | `open_meteo_glo90` | `fallback`), `soil_profile_json`, `zone_count` (`1..4`), `grid_layout` (`1x1` | `1x2` | `1x3` | `2x2`), `selection_mode` (`manual` | `auto_suggest`), `selected_crops[]`, `is_seeded`, `dataset_version`, `created_at`, `updated_at`
+- **Supabase (PostgreSQL + PostGIS Vector) — 7 Tabel (`[PLANNED]`):**
+  - `farms`: `id`, `clerk_user_id` (maks. 5/akun), `soil_ref_id`, `name`, `address_query`, `boundary_geom` (`Polygon 4326`), `centroid_geom` (`Point 4326`), `area_hectares`, `elevation_grid_json`, `elevation_source` (`demnas_offline` | `open_meteo_glo90` | `fallback`), `soil_profile_json`, `zone_count` (`1..4`), `grid_layout` (`1x1` | `1x2` | `2x1` | `1x3` | `3x1` | `1l2r` | `2x2` | `1x4` | `4x1`), `selection_mode` (`manual` | `auto_suggest`), `selected_crops[]`, `is_seeded`, `dataset_version`, `created_at`, `updated_at`
   - `zones`: `id`, `farm_id`, `zone_code` (`Z-A`–`Z-D`), `area_hectares`, `elevation_avg`, `slope_deg`, `soil_texture`, `ph_level`, `organic_matter_pct`, `moisture_level`, `drainage_score`, `coordinates_json`
   - `soil_reference_grid`: `id`, `region_name`, `source`, `location_geom` (`Point 4326`, GiST index), `soil_texture`, `ph_level`, `organic_matter_pct`, `moisture_baseline`, `drainage_score`, `strata_profile_json`, `dataset_version`
   - `agronomy_rules`: `id`, `commodity` (UK), `display_name`, `ideal_elevation_min/max`, `ideal_moisture`, `ideal_drainage_min`, `ideal_ph_min/max`, `drought_tolerance`, `waterlogging_sensitivity`, `color_hex`, `asset_key`, `dataset_version`
   - `market_trends`: `id`, `commodity` (FK → `agronomy_rules`), `price_trend` (`naik`/`stabil`/`turun`), `demand_level` (`rendah`/`sedang`/`tinggi`), `reference_period`, `notes`, `is_active`, `dataset_version`, `updated_at`
   - `what_if_cache`: `id`, `clerk_user_id`, `farm_id` (composite FK → `farms(id, clerk_user_id)`), `cache_key` (SHA-256), `cache_tier` (`l1_exact`/`l2_intent`), `normalized_prompt`, `quick_prompt_id`, `base_state_hash`, `intent_signature`, `dataset_version`, `scene_patch_json`, `hit_count`, `created_at`, `last_used_at`
-  - `saved_scenarios` *(optional)*: `id`, `clerk_user_id`, `farm_id` (composite FK), `scenario_name`, `scene_state_json`, `created_at`
-- **Client Ephemeral State (Zustand):** Active `SceneState`, L0 in-memory *What-If* cache (strictly wiped on logout or `clerk_user_id` change), layer toggles, `whatIfHistory`, and SSE logs
-- **Note:** `postgis_raster` is not used on Supabase managed instances. `seasonal_context` is kept as a read-only Python fixture in MVP.
+  - `saved_scenarios` *(opsional)*: `id`, `clerk_user_id`, `farm_id` (composite FK), `scenario_name`, `scene_state_json`, `created_at`
+- **Client Ephemeral State (`useFarmStore` Zustand — `[EXIST]`):** Daftar `farms`, `activeSceneByFarm`, `baseSceneByFarm`, `whatIfHistoryByFarm`, cache L0 `whatIfCacheL0` (wajib di-reset via `resetStore()` saat logout atau pergantian `clerk_user_id`).
+- **Catatan:** `postgis_raster` tidak digunakan pada Supabase managed. `seasonal_context` disimpan sebagai fixture Python *read-only* di MVP.
 
 ## Auth and Access Model
 
-- **Real Login (Clerk) + UI-Only Register Mockup:** Every authenticated workspace user signs in via Clerk (`/sign-in`). There is no guest bypass button. The `/register` page is a complete UI-only mockup without backend submission.
-- **API Authorization:** Frontend attaches `Authorization: Bearer <clerk_jwt>` on every protected request. FastAPI verifies the JWT signature via cached Clerk JWKS and extracts `clerk_user_id` strictly from the verified `sub` claim.
-- **Strict Multi-User & Multi-Farm Isolation:**
-  - Composite FK `(farm_id, clerk_user_id)` enforces isolation physically in PostgreSQL.
-  - RLS is enabled on user-scoped Supabase tables, and every backend repository query enforces an explicit `WHERE clerk_user_id = :auth_user_id` filter (mandatory because `SUPABASE_SERVICE_ROLE_KEY` bypasses RLS).
-  - LangGraph executions are stateless across users and farms.
+- **Target Produksi (Clerk + Mockup `/sign-up`):** Setiap pengguna ruang kerja melakukan *login* riil via Clerk (`/sign-in`) tanpa tombol *guest*. Rute `/sign-up` bersifat *UI-only* tanpa submit backend. Frontend mengirim `Authorization: Bearer <clerk_jwt>` pada setiap permintaan API, dan FastAPI memverifikasi tanda tangan JWT melalui Clerk JWKS serta mengambil `clerk_user_id` secara eksklusif dari claim `sub`.
+- **Status Aktual Frontend (Sementara):** `@clerk/nextjs` dan `frontend/middleware.ts` belum dipasang; `AuthSplitLayout.tsx` saat ini menyimpan cookie lokal `petakin_session=active` untuk navigasi demo menuju `/dashboard`. Klien API (`lib/api/farms.ts`, `lib/api/agent.ts`) sudah menyediakan parameter `authToken` untuk mengirim header `Authorization: Bearer <token>` begitu Clerk terhubung.
+- **Isolasi Multi-User & Multi-Lahan:**
+  - Composite FK `(farm_id, clerk_user_id)` di PostgreSQL.
+  - RLS aktif di Supabase + filter eksplisit `WHERE clerk_user_id = :auth_user_id` pada setiap query repository backend (wajib karena `SUPABASE_SERVICE_ROLE_KEY` mem-*bypass* RLS).
+  - Eksekusi LangGraph *stateless* antar-user & antar-lahan.
 
 ## Invariants
 
-1. **Strict Schema Contract (NFR-03):** Every `SceneResponse` and `ScenePatch` emitted to the frontend must pass strict Pydantic validation matching `frontend/types/scene.ts`.
-2. **No Financial Prediction (Deterministic Scoring Only):** The system never computes Rupiah costs, profits, yields, planting schedules, or BEP. `suitability_score` (0–100), `risk_score` (0–100), and `warning_pin` severity thresholds are computed deterministically in `backend/tools/scoring.py`.
-3. **Strict Per-User & Per-Farm Cache Isolation (NFR-06):** *What-If* cache entries (`L0`/`L1`/`L2`) never leak across different `clerk_user_id` values, `farm_id` values, or `base_state_hash` states. Master tables (`soil_reference_grid`, `agronomy_rules`, `market_trends`) are strictly read-only at runtime.
-4. **Zero-GDAL Production Backend:** Heavy native GIS libraries (`GDAL`/`Rasterio`/`GeoPandas`) are excluded from production Docker containers. Seeded DEMNAS rasters are pre-processed offline; new farms use Open-Meteo Elevation GLO-90 JSON + fallback micro-relief.
-5. **Unidirectional 3D Data Flow:** The R3F volumetric diorama is a pure visual projection of Zustand's validated `SceneState` and farm polygon/elevation data.
-6. **Three-Layer Input Guardrail:** Uncached *What-If* prompts pass deterministic length/injection/financial regex checks (Layer 1), MVP entity validation (Layer 2), and quick topic classification when ambiguous (Layer 3).
+1. **Strict Schema Contract (NFR-03):** Setiap `SceneResponse` dan `ScenePatch` yang dikirim ke frontend wajib lulus validasi Pydantic ketat (`extra="forbid"`) yang selaras dengan `frontend/types/scene.ts`.
+2. **No Financial Prediction (Deterministic Scoring Only):** Sistem tidak pernah menghitung biaya Rupiah, modal, profit, volume panen kuantitatif, jadwal tanam harian (HST), atau BEP. `suitability_score` (0–100), `risk_score` (0–100), dan ambang `warning_pin` (`45–69` medium, `70–100` high) dihitung deterministik di `backend/tools/scoring.py`.
+3. **Strict Per-User & Per-Farm Cache Isolation (NFR-06):** Entri cache *What-If* (`L0`/`L1`/`L2`) tidak pernah bocor antar `clerk_user_id`, antar `farm_id`, atau antar `base_state_hash`. Tabel master (`soil_reference_grid`, `agronomy_rules`, `market_trends`) bersifat *read-only* saat runtime.
+4. **Zero-GDAL Production Backend:** Pustaka GIS native berat (`GDAL`/`Rasterio`/`GeoPandas`) dilarang masuk container Docker produksi. DEMNAS diproses *offline*; lahan baru menggunakan Open-Meteo Elevation GLO-90 JSON + fallback relief mikro.
+5. **Unidirectional 3D Data Flow:** Diorama 3D R3F adalah proyeksi visual murni dari state tervalidasi di `useFarmStore` dan profil poligon/elevasi `FarmRecord`.
+6. **Three-Layer Input Guardrail:** *Prompt* *What-If* yang tidak *cache hit* melewati cek panjang/injeksi/regex finansial (Lapis 1), validasi entitas MVP (Lapis 2), dan klasifikasi topik cepat saat ambigu (Lapis 3).
 
 ---
 
@@ -75,178 +86,113 @@
 
 Base URL: `/api/v1`
 
-Versi 1.1 · 22 Desember 2026 · Acuan: `context/project_overview.md` · Susunan dokumen mengikuti API Contracts BogorSehat
-
-Dokumen ini mengatur backend FastAPI dan format data yang dipakai frontend. Login dan logout ditangani Clerk.
+Versi 1.2 · 1 Januari 2027 · Disinkronkan dengan `frontend/types/scene.ts`, `frontend/lib/api/farms.ts`, & `frontend/lib/api/agent.ts`
 
 ## Konvensi
 
 - Format request dan response: `application/json`, field `snake_case`. Endpoint agen membalas `text/event-stream`.
 - Endpoint terproteksi mewajibkan `Authorization: Bearer <Clerk session token>`.
 - Response sukses berisi objeknya langsung, tanpa bungkus `data`.
-- Kegagalan validasi: HTTP 422.
-- Token tidak ada atau tidak valid: HTTP 401.
-- Farm tidak ada atau milik user lain: HTTP 404.
+- Kegagalan validasi: HTTP 422; batas kuota 5 lahan tercapai: HTTP 409 (`FARM_LIMIT_REACHED`); token tidak valid: HTTP 401; farm tidak ditemukan/milik user lain: HTTP 404.
 - Semua kegagalan memakai objek `error` (lihat bagian Error).
 - Waktu memakai ISO 8601 UTC.
 - Tidak ada angka finansial di response mana pun, termasuk teks agen.
 - CORS hanya untuk origin frontend.
 
-## Keputusan dan asumsi
-
-- Diputuskan: 1 komoditas utama + alternatif per zona; state What-If di frontend; Decision Brief dibuat di frontend; auth memakai Clerk.
-- Asumsi: streaming memakai SSE; frontend tidak membaca Supabase langsung; cuaca berasal dari data seeded; Quick Prompts ditulis di frontend.
-
 ## Sistem
 
 | Method | Endpoint | Auth | Tujuan |
 | --- | --- | --- | --- |
-| GET | `/health` | Public | Cek layanan |
+| GET | `/health` | Public | Cek status layanan |
 
 ```json
 { "status": "ok" }
 ```
 
-## Lahan dan zona
+## Lahan dan Zona
 
 | Method | Endpoint | Auth | Tujuan |
 | --- | --- | --- | --- |
-| GET | `/farms` | Token | Daftar lahan milik user |
-| GET | `/farms/{farm_id}` | Token | Detail lahan, zona, heightmap |
+| GET | `/farms` | Token | Daftar lahan milik user (maks. 5, termasuk 1 *seeded*) |
+| GET | `/farms/{farm_id}` | Token | Detail lengkap `FarmRecord` (poligon, `elevation_grid`, `soil_profile`, `zones`) |
+| POST | `/farms` | Token | Buat lahan baru (`CreateFarmRequest`) → simpan PostGIS, lookup tanah & elevasi (`409` jika sudah 5 lahan) |
+| DELETE | `/farms/{farm_id}` | Token | Hapus lahan milik user (`ON DELETE CASCADE` ke zona & cache) |
 
-Tidak ada pagination karena data MVP sedikit.
-
-### Objek daftar lahan
-
-```json
-{ "farms": [{ "id": "farm_demo_01", "name": "Lahan Demo", "location": "Bogor" }] }
-```
-
-### Objek detail lahan
-
-Contoh hanya memuat satu zona; response asli berisi 3–4.
+### Body `POST /farms` (`CreateFarmRequest`)
 
 ```json
 {
-  "id": "farm_demo_01",
-  "name": "Lahan Demo",
-  "location": "Bogor",
-  "heightmap_url": "https://example.com/heightmap.png",
-  "zones": [
-    {
-      "zone_code": "Z-A",
-      "elevation_avg": 412.5,
-      "moisture_level": "sedang",
-      "drainage_score": 72,
-      "coordinates": [[0.0, 0.0], [0.5, 0.0], [0.5, 0.5], [0.0, 0.5]]
-    }
-  ]
+  "name": "Blok Selatan Cipanas",
+  "address_query": "Kec. Cipanas, Kab. Cianjur, Jawa Barat",
+  "boundary_polygon": [[-6.723, 107.0235], [-6.723, 107.0255], [-6.7246, 107.0255], [-6.7246, 107.0235]],
+  "zone_count": 4,
+  "grid_layout": "2x2",
+  "selection_mode": "manual",
+  "selected_crops": ["padi", "cabai_rawit", "jagung", "tomat"]
 }
 ```
 
-- `heightmap_url`: PNG grayscale.
-- `elevation_avg`: meter di atas permukaan laut.
-- `moisture_level`: `rendah`, `sedang`, atau `tinggi`.
-- `drainage_score`: 0–100, makin tinggi makin baik.
-- `coordinates`: poligon `[x, z]`, dinormalisasi 0–1 terhadap heightmap.
+> Catatan: Frontend juga dapat menyertakan field opsional `elevation_grid`, `soil_profile`, dan `zones` hasil pratinjau Stage 1; backend tetap memvalidasi dan mengotorisasi data fisik/tanah secara server-side dari PostGIS & Open-Meteo GLO-90.
+
+### Response `GET /farms/{farm_id}` & `POST /farms` (`FarmRecord`)
+
+Mengembalikan objek `FarmRecord` sesuai `frontend/types/scene.ts`: `id`, `name`, `address_query`, `boundary_polygon` (4 titik `[lat, lon]`), `centroid`, `area_hectares`, `elevation_source`, `elevation_source_label`, `elevation_grid` (grid 5×5 + `min_m`/`max_m`/`avg_m`/`slope_deg`), `soil_profile` (`strata_profile` 4 lapis), `zone_count` (`1..4`), `grid_layout` (9 opsi), `selection_mode`, `selected_crops`, `zones` (`ZonePhysicalProfile[]`), `is_seeded`, `dataset_version`, `created_at`, `updated_at`.
 
 ## Agen AI
 
 | Method | Endpoint | Auth | Tujuan |
 | --- | --- | --- | --- |
-| POST | `/farms/{farm_id}/analyze` | Token | Analyze & Plan |
-| POST | `/farms/{farm_id}/what-if` | Token | Simulasi What-If |
+| POST | `/farms/{farm_id}/analyze` | Token | Analyze & Plan (SSE stream) |
+| POST | `/farms/{farm_id}/what-if` | Token | Simulasi What-If via PANDU (SSE stream) |
 
-### Format stream
+### Format Stream SSE
 
-Frontend memakai `fetch` dengan `ReadableStream`, karena `EventSource` tidak bisa mengirim `POST` atau header `Authorization`.
+Frontend memakai `fetch` + `ReadableStream` (`frontend/lib/api/agent.ts`) karena `EventSource` tidak mendukung `POST` maupun header `Authorization`.
 
 | Event | Isi `data` | Jumlah |
 | --- | --- | --- |
 | `step` | `{ "index": 1, "message": "..." }` | 0 atau lebih |
-| `result` | `SceneResponse` (analyze) atau `ScenePatch` (what-if) | 1 bila sukses |
-| `error` | Objek error | 1 bila gagal |
+| `result` / `patch` / `final` | `SceneResponse` (analyze) atau `ScenePatch` (what-if) | 1 bila sukses |
+| `rejected` | `{ "code": "OFF_TOPIC" \| "FINANCIAL_PROHIBITED", "message": "..." }` | 1 bila ditolak guardrail |
+| `error` | `{ "error": { "code": "...", "message": "...", "retryable": true, "request_id": "..." } }` | 1 bila gagal |
 
-### Body analyze
+### Body `POST /farms/{farm_id}/analyze` (`AnalyzeRequest`)
 
 ```json
-{}
+{
+  "zone_count": 4,
+  "grid_layout": "2x2",
+  "selection_mode": "manual",
+  "selected_crops": ["padi", "cabai_rawit", "jagung", "tomat"]
+}
 ```
 
-### Body what-if
+### Body `POST /farms/{farm_id}/what-if` (`WhatIfRequest`)
 
-`scene` adalah `SceneState` aktif, di sini dipersingkat.
-
-```text
+```json
 {
   "message": "Ubah Zona B menjadi Cabai Rawit",
   "selected_zone_id": "Z-B",
-  "scene": { ... }
+  "scene": { "...": "SceneState aktif" },
+  "force_regenerate": false
 }
 ```
 
 - `message`: wajib, 3–500 karakter.
-- `selected_zone_id`: opsional.
-- `scene`: wajib.
+- `selected_zone_id`: opsional (`Z-A`–`Z-D`).
+- `scene`: wajib (`SceneState` aktif).
+- `force_regenerate`: opsional, default `false` (bila `true`, melewati cache L0/L1).
 
-### Contoh hasil what-if (`ScenePatch`)
+### Aturan State di Frontend (`useFarmStore`)
 
-```json
-{
-  "base_revision": 1,
-  "reasoning_steps": ["Mengevaluasi cabai rawit di Z-B"],
-  "summary": "Z-B diubah menjadi cabai rawit dengan risiko drainase.",
-  "assumptions": ["Z-B ditanami cabai rawit"],
-  "zones": [
-    {
-      "zone_id": "Z-B",
-      "crop": "cabai_rawit",
-      "color_hex": "#DC2626",
-      "market_trend": "naik",
-      "demand_level": "tinggi",
-      "suitability_score": 64,
-      "risk_score": 58,
-      "reasoning": "Permintaan tinggi, tetapi drainase zona ini terbatas.",
-      "warning_pin": {
-        "severity": "medium",
-        "title": "Drainase",
-        "message": "Genangan dapat meningkatkan risiko penyakit akar."
-      },
-      "alternatives": [
-        {
-          "crop": "jagung",
-          "market_trend": "stabil",
-          "demand_level": "sedang",
-          "suitability_score": 81,
-          "risk_score": 28,
-          "reasoning": "Lebih sesuai dengan kondisi fisik zona."
-        },
-        {
-          "crop": "tomat",
-          "market_trend": "turun",
-          "demand_level": "sedang",
-          "suitability_score": 57,
-          "risk_score": 63,
-          "reasoning": "Tren harga melemah."
-        }
-      ]
-    }
-  ]
-}
-```
+1. **Menerapkan patch (`applyScenePatch`):** bila `base_revision === revision` aktif, ganti zona berdasarkan `zone_id`, perbarui `summary` dan `assumptions`, lalu naikkan `revision + 1`. Bila tidak sama, buang patch.
+2. **Memilih alternatif (`swapZoneAlternative`):** dilakukan langsung di frontend tanpa API. Tukar opsi terpilih dengan komoditas utama, sesuaikan `color_hex`, lalu naikkan `revision + 1`. Zona `kosong` wajib punya 3 alternatif agar setelah dipilih masih tersisa 2.
+3. **Reset (`resetWhatIfToBase`):** kembali ke hasil `analyze` terakhir (`baseSceneByFarm`) dan bersihkan riwayat *What-If*.
+4. **Reset akun (`resetStore`):** mengosongkan seluruh cache L0 (`whatIfCacheL0`) dan state saat logout/ganti akun.
 
-### Aturan state di frontend
+## Skema Data (Pydantic ↔ `frontend/types/scene.ts`)
 
-1. **Menerapkan patch:** bila `base_revision` sama dengan `revision` aktif, ganti zona berdasarkan `zone_id`, ganti `summary` dan `assumptions`, lalu naikkan `revision` 1. Bila tidak sama, buang patch.
-2. **Memilih alternatif:** dilakukan di frontend tanpa API. Tukar opsi terpilih dengan komoditas utama, sesuaikan `color_hex`, lalu naikkan `revision`. Zona `kosong` wajib punya 3 alternatif, sehingga setelah satu dipilih masih tersisa 2.
-3. **Reset:** kembali ke hasil `analyze` terakhir yang disimpan di memori.
-4. **Data master:** tidak ada endpoint yang menulis ke Supabase.
-
-Backend memvalidasi `scene` dari client, tetapi data fisik zona dan skor selalu dibaca atau dihitung ulang di server.
-
-## Skema data
-
-Pydantic di backend menjadi acuan; tipe TypeScript mengikutinya. `color_hex` diisi backend dari `CROP_COLORS`.
+Pydantic di backend (`backend/schemas/scene.py`) dan TypeScript di `frontend/types/scene.ts` wajib dijaga sinkron. `color_hex` diisi dari `CROP_COLORS`.
 
 ```python
 from datetime import datetime
@@ -256,6 +202,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 CropType = Literal["cabai_rawit", "padi", "jagung", "tomat", "kosong"]
 PlantedCrop = Literal["cabai_rawit", "padi", "jagung", "tomat"]
 ZoneId = Literal["Z-A", "Z-B", "Z-C", "Z-D"]
+ZoneCount = Literal[1, 2, 3, 4]
+GridLayout = Literal["1x1", "1x2", "2x1", "1x3", "3x1", "1l2r", "2x2", "1x4", "4x1"]
+SelectionMode = Literal["manual", "auto_suggest"]
 Trend = Literal["naik", "stabil", "turun"]
 Level = Literal["rendah", "sedang", "tinggi"]
 
@@ -325,8 +274,8 @@ class SceneState(Strict):
     data_label: Literal["Skenario Validasi/Simulasi"]
     generated_at: datetime
     summary: str
-    assumptions: List[str]  # kondisi What-If yang sedang aktif
-    zones: List[ZoneState] = Field(..., min_length=3, max_length=4)
+    assumptions: List[str]
+    zones: List[ZoneState] = Field(..., min_length=1, max_length=4)
 
     @model_validator(mode="after")
     def unique_zones(self):
@@ -344,8 +293,9 @@ class ScenePatch(Strict):
     base_revision: int = Field(..., ge=1)
     reasoning_steps: List[str]
     summary: str
-    assumptions: List[str]  # daftar lengkap, menggantikan yang lama
-    zones: List[ZoneState]  # hanya zona yang berubah, objek utuh
+    assumptions: List[str]
+    zones: List[ZoneState]
+    alternative_recommendations: Optional[List[CropOption]] = None
 
     @model_validator(mode="after")
     def unique_zones(self):
@@ -355,13 +305,17 @@ class ScenePatch(Strict):
 
 
 class AnalyzeRequest(Strict):
-    pass
+    zone_count: Optional[ZoneCount] = None
+    grid_layout: Optional[GridLayout] = None
+    selection_mode: Optional[SelectionMode] = None
+    selected_crops: Optional[List[PlantedCrop]] = None
 
 
 class WhatIfRequest(Strict):
     message: str = Field(..., min_length=3, max_length=500)
     selected_zone_id: Optional[ZoneId] = None
     scene: SceneState
+    force_regenerate: bool = False
 ```
 
 ## Error
@@ -379,31 +333,23 @@ class WhatIfRequest(Strict):
 
 | HTTP | Code | Kapan | Aksi frontend |
 | --- | --- | --- | --- |
-| 401 | `UNAUTHENTICATED` | Token tidak ada atau kedaluwarsa | Arahkan ke login |
+| 401 | `UNAUTHENTICATED` | Token tidak ada atau kedaluwarsa | Arahkan ke `/sign-in` |
 | 404 | `FARM_NOT_FOUND` | Farm tidak ada atau bukan milik user | Tampilkan pesan |
+| 409 | `FARM_LIMIT_REACHED` | User mencoba menambah lahan ke-6 | Tampilkan pesan batas 5 lahan |
 | 422 | `VALIDATION_ERROR` | Body tidak sesuai skema, atau `farm_id` beda dengan `scene.farm_id` | Tampilkan pesan |
-| 422 | `OFF_TOPIC` | Ditolak guardrail sebelum LLM dipanggil | Tampilkan di chat |
+| 422 | `OFF_TOPIC` / `FINANCIAL_PROHIBITED` | Ditolak guardrail sebelum LLM dipanggil | Tampilkan kartu penolakan di PANDU |
 | 429 | `RATE_LIMITED` | Terlalu banyak request | Coba lagi nanti |
-| 502 | `AGENT_FAILED` | LLM atau tool gagal | Retry atau fallback |
-| 502 | `INVALID_AGENT_OUTPUT` | Output tidak lolos validasi | Retry atau fallback |
-| 504 | `AGENT_TIMEOUT` | Lewat 10 detik | Retry atau fallback |
+| 502 | `AGENT_FAILED` / `INVALID_AGENT_OUTPUT` | LLM/tool gagal atau tidak lolos Pydantic | Retry atau fallback JSON |
+| 504 | `AGENT_TIMEOUT` | Lewat batas waktu (10–12 detik) | Retry atau fallback JSON |
 
-Jika stream sudah terbuka, kegagalan dikirim sebagai event `error` dengan objek yang sama. Target normal tetap 5–8 detik (NFR-02); batas 10 detik adalah usulan.
-
-## Cakupan kebutuhan fungsional
+## Cakupan Kebutuhan Fungsional
 
 | FR | Cakupan API |
 | --- | --- |
 | FR-01 | Verifikasi token Clerk di semua endpoint terproteksi |
-| FR-02 | `GET /farms`, `GET /farms/{farm_id}` |
-| FR-03 | Field elevasi, kelembapan, drainase di detail lahan |
+| FR-02 | `GET /farms`, `POST /farms`, `GET /farms/{farm_id}`, `DELETE /farms/{farm_id}` |
+| FR-03 | `boundary_polygon`, `elevation_grid`, `soil_profile`, & `zones` di `FarmRecord` |
 | FR-04, FR-05 | `POST /farms/{farm_id}/analyze` |
-| FR-06 | Data `SceneState` di frontend |
-| FR-07 | `POST /farms/{farm_id}/what-if` |
-| FR-08 | Dibuat di frontend dari `SceneState` |
-
-## Catatan implementasi
-
-- Fallback demo di frontend berbentuk `SceneResponse` dan `ScenePatch`; sesuaikan `base_revision` saat diterapkan.
-- Skor kesesuaian dan risiko dihitung kode Python; LLM hanya menulis narasi. Rumus belum ditentukan.
-- Skema spesifikasi saat ini belum memiliki tabel cuaca. Usulan: `weather_scenarios` (`id`, `farm_id`, `period`, `rainfall_level`, `notes`).
+| FR-06 | Data `SceneState` & `ZoneInspectorPanel` di frontend |
+| FR-07 | `POST /farms/{farm_id}/what-if` (PANDU) |
+| FR-08 | Dibuat di frontend (`DecisionBriefModal` + `DecisionBriefDocument`) dari `SceneState` |
