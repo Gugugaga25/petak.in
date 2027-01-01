@@ -117,28 +117,60 @@ export function sampleSurfaceHeight(
 }
 
 export function getZoneSlicesForLayout(layout: GridLayout): ZoneSliceSpec[] {
-  if (layout === '1x1') {
-    return [{ zone_code: 'Z-A', u0: 0, u1: 1, v0: 0, v1: 1 }];
+  switch (layout) {
+    case '1x1':
+      return [{ zone_code: 'Z-A', u0: 0, u1: 1, v0: 0, v1: 1 }];
+    case '1x2':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 0.5, v0: 0, v1: 1 },
+        { zone_code: 'Z-B', u0: 0.5, u1: 1, v0: 0, v1: 1 },
+      ];
+    case '2x1':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 1, v0: 0, v1: 0.5 },
+        { zone_code: 'Z-B', u0: 0, u1: 1, v0: 0.5, v1: 1 },
+      ];
+    case '1x3':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 1 / 3, v0: 0, v1: 1 },
+        { zone_code: 'Z-B', u0: 1 / 3, u1: 2 / 3, v0: 0, v1: 1 },
+        { zone_code: 'Z-C', u0: 2 / 3, u1: 1, v0: 0, v1: 1 },
+      ];
+    case '3x1':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 1, v0: 0, v1: 1 / 3 },
+        { zone_code: 'Z-B', u0: 0, u1: 1, v0: 1 / 3, v1: 2 / 3 },
+        { zone_code: 'Z-C', u0: 0, u1: 1, v0: 2 / 3, v1: 1 },
+      ];
+    case '1l2r':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 0.5, v0: 0, v1: 1 },
+        { zone_code: 'Z-B', u0: 0.5, u1: 1, v0: 0, v1: 0.5 },
+        { zone_code: 'Z-C', u0: 0.5, u1: 1, v0: 0.5, v1: 1 },
+      ];
+    case '1x4':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 0.25, v0: 0, v1: 1 },
+        { zone_code: 'Z-B', u0: 0.25, u1: 0.5, v0: 0, v1: 1 },
+        { zone_code: 'Z-C', u0: 0.5, u1: 0.75, v0: 0, v1: 1 },
+        { zone_code: 'Z-D', u0: 0.75, u1: 1, v0: 0, v1: 1 },
+      ];
+    case '4x1':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 1, v0: 0, v1: 0.25 },
+        { zone_code: 'Z-B', u0: 0, u1: 1, v0: 0.25, v1: 0.5 },
+        { zone_code: 'Z-C', u0: 0, u1: 1, v0: 0.5, v1: 0.75 },
+        { zone_code: 'Z-D', u0: 0, u1: 1, v0: 0.75, v1: 1 },
+      ];
+    case '2x2':
+    default:
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 0.5, v0: 0, v1: 0.5 },
+        { zone_code: 'Z-C', u0: 0.5, u1: 1, v0: 0, v1: 0.5 },
+        { zone_code: 'Z-B', u0: 0, u1: 0.5, v0: 0.5, v1: 1 },
+        { zone_code: 'Z-D', u0: 0.5, u1: 1, v0: 0.5, v1: 1 },
+      ];
   }
-  if (layout === '1x2') {
-    return [
-      { zone_code: 'Z-A', u0: 0, u1: 0.5, v0: 0, v1: 1 },
-      { zone_code: 'Z-B', u0: 0.5, u1: 1, v0: 0, v1: 1 },
-    ];
-  }
-  if (layout === '1x3') {
-    return [
-      { zone_code: 'Z-A', u0: 0, u1: 1 / 3, v0: 0, v1: 1 },
-      { zone_code: 'Z-B', u0: 1 / 3, u1: 2 / 3, v0: 0, v1: 1 },
-      { zone_code: 'Z-C', u0: 2 / 3, u1: 1, v0: 0, v1: 1 },
-    ];
-  }
-  return [
-    { zone_code: 'Z-A', u0: 0, u1: 0.5, v0: 0, v1: 0.5 },
-    { zone_code: 'Z-C', u0: 0.5, u1: 1, v0: 0, v1: 0.5 },
-    { zone_code: 'Z-B', u0: 0, u1: 0.5, v0: 0.5, v1: 1 },
-    { zone_code: 'Z-D', u0: 0.5, u1: 1, v0: 0.5, v1: 1 },
-  ];
 }
 
 /**

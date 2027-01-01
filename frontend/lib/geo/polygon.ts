@@ -131,39 +131,78 @@ export interface SubdividedZoneGeometry {
   coordinates_normalized: [number, number][];
 }
 
+export function getZoneSlicesByLayout(layout: GridLayout): Array<{
+  zone_code: ZoneId;
+  u0: number;
+  u1: number;
+  v0: number;
+  v1: number;
+}> {
+  switch (layout) {
+    case '1x1':
+      return [{ zone_code: 'Z-A', u0: 0, u1: 1, v0: 0, v1: 1 }];
+    case '1x2':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 0.5, v0: 0, v1: 1 },
+        { zone_code: 'Z-B', u0: 0.5, u1: 1, v0: 0, v1: 1 },
+      ];
+    case '2x1':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 1, v0: 0, v1: 0.5 },
+        { zone_code: 'Z-B', u0: 0, u1: 1, v0: 0.5, v1: 1 },
+      ];
+    case '1x3':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 1 / 3, v0: 0, v1: 1 },
+        { zone_code: 'Z-B', u0: 1 / 3, u1: 2 / 3, v0: 0, v1: 1 },
+        { zone_code: 'Z-C', u0: 2 / 3, u1: 1, v0: 0, v1: 1 },
+      ];
+    case '3x1':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 1, v0: 0, v1: 1 / 3 },
+        { zone_code: 'Z-B', u0: 0, u1: 1, v0: 1 / 3, v1: 2 / 3 },
+        { zone_code: 'Z-C', u0: 0, u1: 1, v0: 2 / 3, v1: 1 },
+      ];
+    case '1l2r':
+      // 1 besar di kiri (Z-A) + 2 bertumpuk di kanan (Z-B atas, Z-C bawah)
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 0.5, v0: 0, v1: 1 },
+        { zone_code: 'Z-B', u0: 0.5, u1: 1, v0: 0, v1: 0.5 },
+        { zone_code: 'Z-C', u0: 0.5, u1: 1, v0: 0.5, v1: 1 },
+      ];
+    case '1x4':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 0.25, v0: 0, v1: 1 },
+        { zone_code: 'Z-B', u0: 0.25, u1: 0.5, v0: 0, v1: 1 },
+        { zone_code: 'Z-C', u0: 0.5, u1: 0.75, v0: 0, v1: 1 },
+        { zone_code: 'Z-D', u0: 0.75, u1: 1, v0: 0, v1: 1 },
+      ];
+    case '4x1':
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 1, v0: 0, v1: 0.25 },
+        { zone_code: 'Z-B', u0: 0, u1: 1, v0: 0.25, v1: 0.5 },
+        { zone_code: 'Z-C', u0: 0, u1: 1, v0: 0.5, v1: 0.75 },
+        { zone_code: 'Z-D', u0: 0, u1: 1, v0: 0.75, v1: 1 },
+      ];
+    case '2x2':
+    default:
+      return [
+        { zone_code: 'Z-A', u0: 0, u1: 0.5, v0: 0, v1: 0.5 },
+        { zone_code: 'Z-C', u0: 0.5, u1: 1, v0: 0, v1: 0.5 },
+        { zone_code: 'Z-B', u0: 0, u1: 0.5, v0: 0.5, v1: 1 },
+        { zone_code: 'Z-D', u0: 0.5, u1: 1, v0: 0.5, v1: 1 },
+      ];
+  }
+}
+
 /**
- * Membagi poligon 4 titik menjadi preset 1x1, 1x2, 1x3, atau 2x2 secara presisi.
+ * Membagi poligon 4 titik menjadi berbagai template bentuk zona secara presisi.
  */
 export function subdivideQuadByLayout(
   quad: QuadPolygon,
   layout: GridLayout
 ): SubdividedZoneGeometry[] {
-  const slices: Array<{
-    zone_code: ZoneId;
-    u0: number;
-    u1: number;
-    v0: number;
-    v1: number;
-  }> =
-    layout === '1x1'
-      ? [{ zone_code: 'Z-A', u0: 0, u1: 1, v0: 0, v1: 1 }]
-      : layout === '1x2'
-        ? [
-            { zone_code: 'Z-A', u0: 0, u1: 0.5, v0: 0, v1: 1 },
-            { zone_code: 'Z-B', u0: 0.5, u1: 1, v0: 0, v1: 1 },
-          ]
-        : layout === '1x3'
-          ? [
-              { zone_code: 'Z-A', u0: 0, u1: 1 / 3, v0: 0, v1: 1 },
-              { zone_code: 'Z-B', u0: 1 / 3, u1: 2 / 3, v0: 0, v1: 1 },
-              { zone_code: 'Z-C', u0: 2 / 3, u1: 1, v0: 0, v1: 1 },
-            ]
-          : [
-              { zone_code: 'Z-A', u0: 0, u1: 0.5, v0: 0, v1: 0.5 },
-              { zone_code: 'Z-C', u0: 0.5, u1: 1, v0: 0, v1: 0.5 },
-              { zone_code: 'Z-B', u0: 0, u1: 0.5, v0: 0.5, v1: 1 },
-              { zone_code: 'Z-D', u0: 0.5, u1: 1, v0: 0.5, v1: 1 },
-            ];
+  const slices = getZoneSlicesByLayout(layout);
 
   return slices.map(({ zone_code, u0, u1, v0, v1 }) => {
     const polygon: QuadPolygon = [

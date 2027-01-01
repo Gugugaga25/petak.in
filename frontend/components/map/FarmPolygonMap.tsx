@@ -41,18 +41,18 @@ interface FarmPolygonMapProps {
 }
 
 const CORNER_LABELS = [
-  'Sudut Barat Laut',
-  'Sudut Timur Laut',
-  'Sudut Tenggara',
-  'Sudut Barat Daya',
+  'Titik 1 — Kiri Atas',
+  'Titik 2 — Kanan Atas',
+  'Titik 3 — Kanan Bawah',
+  'Titik 4 — Kiri Bawah',
 ];
 
 function createVertexIcon(index: number) {
   return L.divIcon({
     className: 'petak-vertex-handle',
-    html: `<div title="${CORNER_LABELS[index]}" style="width:16px;height:16px;border-radius:5px;background:#FFFFFF;border:2.5px solid #27460D;box-shadow:0 2px 6px rgba(0,0,0,0.45);cursor:grab;"></div>`,
-    iconSize: [16, 16],
-    iconAnchor: [8, 8],
+    html: `<div title="${CORNER_LABELS[index]}" style="width:20px;height:20px;border-radius:9999px;background:#2D5512;border:2px solid #FFFFFF;color:#FFFFFF;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.42);cursor:grab;">${index + 1}</div>`,
+    iconSize: [20, 20],
+    iconAnchor: [10, 10],
   });
 }
 
@@ -71,7 +71,7 @@ function createZoneLabelIcon(zone: ZonePhysicalProfile, isSelected: boolean) {
         <span style="width:6px;height:6px;border-radius:9999px;background:${palette.dot};display:inline-block;"></span>
         <span>${zone.zone_code} · ${areaText} ha</span>
       </div>
-      <div style="font-size:9.5px;font-family:var(--font-mono),monospace;color:${subColor};margin-top:1.5px;line-height:1.1;">
+      <div style="font-size:9.5px;font-variant-numeric:tabular-nums;color:${subColor};margin-top:1.5px;line-height:1.1;">
         ${zone.elevation_avg} mdpl · ${zone.slope_deg.toFixed(0)}°
       </div>
     </div>`,

@@ -2,7 +2,16 @@ export type CropType = 'cabai_rawit' | 'padi' | 'jagung' | 'tomat' | 'kosong';
 export type PlantedCrop = 'cabai_rawit' | 'padi' | 'jagung' | 'tomat';
 export type ZoneId = 'Z-A' | 'Z-B' | 'Z-C' | 'Z-D';
 export type ZoneCount = 1 | 2 | 3 | 4;
-export type GridLayout = '1x1' | '1x2' | '1x3' | '2x2';
+export type GridLayout =
+  | '1x1'
+  | '1x2'
+  | '2x1'
+  | '1x3'
+  | '3x1'
+  | '1l2r'
+  | '2x2'
+  | '1x4'
+  | '4x1';
 export type SelectionMode = 'manual' | 'auto_suggest';
 export type WarningSeverity = 'low' | 'medium' | 'high';
 export type Trend = 'naik' | 'stabil' | 'turun';
@@ -27,6 +36,30 @@ export const ZONE_PRESET_MAP: Record<ZoneCount, GridLayout> = {
   2: '1x2',
   3: '1x3',
   4: '2x2',
+};
+
+export interface ZoneLayoutOption {
+  layout: GridLayout;
+  label: string;
+  shortLabel: string;
+}
+
+export const ZONE_LAYOUT_OPTIONS: Record<ZoneCount, ZoneLayoutOption[]> = {
+  1: [{ layout: '1x1', label: '1 Zona Penuh', shortLabel: '1×1' }],
+  2: [
+    { layout: '1x2', label: 'Vertikal', shortLabel: '1×2' },
+    { layout: '2x1', label: 'Horizontal', shortLabel: '2×1' },
+  ],
+  3: [
+    { layout: '1x3', label: '3 Kolom', shortLabel: '1×3' },
+    { layout: '3x1', label: '3 Baris', shortLabel: '3×1' },
+    { layout: '1l2r', label: 'L-Shape', shortLabel: '1L-2R' },
+  ],
+  4: [
+    { layout: '2x2', label: 'Grid 2×2', shortLabel: '2×2' },
+    { layout: '1x4', label: '4 Kolom', shortLabel: '1×4' },
+    { layout: '4x1', label: '4 Baris', shortLabel: '4×1' },
+  ],
 };
 
 export const ZONE_PALETTE: Record<
