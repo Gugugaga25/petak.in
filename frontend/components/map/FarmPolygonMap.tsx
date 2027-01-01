@@ -1,13 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import {
-  MapContainer,
-  Marker,
-  Polygon,
-  useMap,
-} from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   Crosshair,
@@ -20,7 +14,6 @@ import {
 } from 'lucide-react';
 import {
   ZONE_PALETTE,
-  type LatLngPoint,
   type QuadPolygon,
   type ZoneId,
   type ZonePhysicalProfile,
@@ -80,384 +73,417 @@ function createZoneLabelIcon(zone: ZonePhysicalProfile, isSelected: boolean) {
   });
 }
 
+function createBasemapLayer(mode: BasemapMode): L.TileLayer {
+  if (mode === 'satellite') {
+    return L.tileLayer(
+      'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+      {
+        subdomains: ['0', '1', '2', '3'],
+        attribution: 'Citra Satelit &copy; Google',
+        maxNativeZoom: 20,
+        maxZoom: 20,
+      }
+    );
+  }
+  return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxNativeZoom: 19,
+    maxZoom: 20,
+  });
+}
+
 /**
- * Mengelola basemap langsung via Leaflet API agar aman terhadap React 19 StrictMode/HMR
- * dengan citra satelit resolusi tinggi hingga zoom 20 agar pemetaan 4 titik tetap tajam.
+ * Peta poligon 4 titik berbasis Leaflet native (tanpa react-leaflet MapContainer)
+ * sehingga 100% kebal terhadap React 19 StrictMode, HMR, dan Next.js 16 Router Cache / <Activity>.
  */
-function BasemapController({ mode }: { mode: BasemapMode }) {
-  const map = useMap();
+  export default function FarmPolygonMap({
+    polygon,
+    zones,
+    selectedZoneId,
+    flyTrigger,
+    onPolygonDrag,
+    onPolygonCommit,
+    onSelectZone,
+    onResetPolygon,
+  }: FarmPolygonMapProps) {
+    const [basemap, setBasemap] = useState<BasemapMode>('satellite');
 
-  useEffect(() => {
-    const layers: L.TileLayer[] = [];
+    const mapHostRef = useRef<HTMLDivElement | null>(null);
+    const mapRef = useRef<L.Map | null>(null);
+    const basemapLayerRef = useRef<L.TileLayer | null>(null);
+    const overlayGroupRef = useRef<L.LayerGroup | null>(null);
+    const vertexMarkersRef = useRef<L.Marker[]>([]);
+    const draggingIdxRef = useRef<number | null>(null);
 
-    if (mode === 'satellite') {
-      const satelliteLayer = L.tileLayer(
-        'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-        {
-          subdomains: ['0', '1', '2', '3'],
-          attribution: 'Citra Satelit &copy; Google',
-          maxNativeZoom: 20,
-          maxZoom: 20,
-        }
-      );
-      satelliteLayer.addTo(map);
-      layers.push(satelliteLayer);
-    } else {
-      const osmLayer = L.tileLayer(
-        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-        {
-          attribution: '&copy; OpenStreetMap contributors',
-          maxNativeZoom: 19,
-          maxZoom: 20,
-        }
-      );
-      osmLayer.addTo(map);
-      layers.push(osmLayer);
-    }
+    // Refs terbaru untuk menghindari stale closure di event handler marker Leaflet
+    const polygonRef = useRef<QuadPolygon>(polygon);
+    const basemapRef = useRef<BasemapMode>(basemap);
+    const onPolygonDragRef = useRef(onPolygonDrag);
+    const onPolygonCommitRef = useRef(onPolygonCommit);
+    const onSelectZoneRef = useRef(onSelectZone);
 
-    return () => {
-      for (const layer of layers) {
-        if (map.hasLayer(layer)) {
-          map.removeLayer(layer);
-        }
-      }
-    };
-  }, [map, mode]);
+    useEffect(() => {
+      polygonRef.current = polygon;
+    }, [polygon]);
 
-  return null;
-}
+    useEffect(() => {
+      basemapRef.current = basemap;
+    }, [basemap]);
 
-function MapViewportSync({
-  polygon,
-  flyTrigger,
-}: {
-  polygon: QuadPolygon;
-  flyTrigger: number;
-}) {
-  const map = useMap();
+    useEffect(() => {
+      onPolygonDragRef.current = onPolygonDrag;
+      onPolygonCommitRef.current = onPolygonCommit;
+      onSelectZoneRef.current = onSelectZone;
+    }, [onPolygonDrag, onPolygonCommit, onSelectZone]);
 
-  useEffect(() => {
-    const bounds = L.latLngBounds(polygon);
-    map.flyToBounds(bounds, {
-      padding: [48, 48],
-      maxZoom: 18,
-      duration: 0.75,
-    });
-  }, [flyTrigger, map]); // eslint-disable-line react-hooks/exhaustive-deps
+          // 1. Inisialisasi & pembersihan total instance Leaflet pada elemen DOM terpisah
+          useEffect(() => {
+            const host = mapHostRef.current;
+            if (!host) return;
 
-  return null;
-}
+            const mapEl = document.createElement('div');
+            mapEl.style.width = '100%';
+            mapEl.style.height = '100%';
+            host.replaceChildren(mapEl);
 
-function CustomMapControls({
-  polygon,
-  onResetPolygon,
-  onMoveToCenter,
-}: {
-  polygon: QuadPolygon;
-  onResetPolygon: () => void;
-  onMoveToCenter: (lat: number, lon: number) => void;
-}) {
-  const map = useMap();
+            const initialPoly = polygonRef.current;
+            const centerLat = initialPoly.reduce((s, p) => s + p[0], 0) / 4;
+            const centerLon = initialPoly.reduce((s, p) => s + p[1], 0) / 4;
 
-  const handleFit = () => {
-    const bounds = L.latLngBounds(polygon);
-    map.flyToBounds(bounds, { padding: [48, 48], maxZoom: 18, duration: 0.55 });
-  };
+            const map = L.map(mapEl, {
+              center: [centerLat, centerLon],
+              zoom: 17,
+              minZoom: 5,
+              maxZoom: 20,
+              zoomControl: false,
+              scrollWheelZoom: true,
+            });
 
-  const handlePlaceHere = () => {
-    const center = map.getCenter();
-    onMoveToCenter(center.lat, center.lng);
-  };
+            mapRef.current = map;
 
-  return (
-    <>
-      {/* Kontrol Kanan Atas */}
-      <div className="absolute right-3 top-3 z-[450] flex flex-col gap-1.5">
-        <div className="flex flex-col overflow-hidden rounded-2xl border border-[#DCE2D7] bg-[#FAFBF5]/95 shadow-md backdrop-blur-sm">
-          <button
-            type="button"
-            onClick={() => map.zoomIn()}
-            title="Perbesar peta"
-            aria-label="Perbesar peta"
-            className="flex h-8 w-8 items-center justify-center text-[#1F241D] transition-colors hover:bg-[#EAEFE4] cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-          <div className="h-px bg-[#DCE2D7]" />
-          <button
-            type="button"
-            onClick={() => map.zoomOut()}
-            title="Perkecil peta"
-            aria-label="Perkecil peta"
-            className="flex h-8 w-8 items-center justify-center text-[#1F241D] transition-colors hover:bg-[#EAEFE4] cursor-pointer"
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-          <div className="h-px bg-[#DCE2D7]" />
-          <button
-            type="button"
-            onClick={handleFit}
-            title="Fokus ke poligon lahan"
-            aria-label="Fokus ke poligon lahan"
-            className="flex h-8 w-8 items-center justify-center text-[#325711] transition-colors hover:bg-[#EAEFE4] cursor-pointer"
-          >
-            <LocateFixed className="h-4 w-4" />
-          </button>
-        </div>
+            const initialTile = createBasemapLayer(basemapRef.current).addTo(map);
+            basemapLayerRef.current = initialTile;
 
-        <button
-          type="button"
-          onClick={onResetPolygon}
-          title="Reset bentuk poligon 4 titik"
-          aria-label="Reset bentuk poligon 4 titik"
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#DCE2D7] bg-[#FAFBF5]/95 text-[#4E5B46] shadow-md backdrop-blur-sm transition-colors hover:bg-[#EAEFE4] hover:text-[#1F241D] cursor-pointer"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </button>
-      </div>
+            const overlayGroup = L.layerGroup().addTo(map);
+            overlayGroupRef.current = overlayGroup;
 
-      {/* Tombol Taruh Poligon di Tengah Layar */}
-      <div className="absolute bottom-3 right-3 z-[450]">
-        <button
-          type="button"
-          onClick={handlePlaceHere}
-          title="Pindahkan poligon ke titik tengah tampilan peta saat ini"
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE2D7] bg-[#FAFBF5]/95 px-3 py-1.5 text-[11px] font-semibold text-[#2E3629] shadow-md backdrop-blur-sm transition-all hover:bg-[#325711] hover:text-white active:scale-[0.98] cursor-pointer"
-        >
-          <Crosshair className="h-3.5 w-3.5" />
-          <span>Pindah ke Tengah Peta</span>
-        </button>
-      </div>
-    </>
-  );
-}
+            // 4 marker sudut poligon yang bisa digeser
+            const markers: L.Marker[] = initialPoly.map((pos, idx) => {
+              const marker = L.marker(pos, {
+                draggable: true,
+                icon: createVertexIcon(idx),
+                zIndexOffset: 600,
+              }).addTo(map);
 
-export default function FarmPolygonMap({
-  polygon,
-  zones,
-  selectedZoneId,
-  flyTrigger,
-  onPolygonDrag,
-  onPolygonCommit,
-  onSelectZone,
-  onResetPolygon,
-}: FarmPolygonMapProps) {
-  const [basemap, setBasemap] = useState<BasemapMode>('satellite');
-  const [mapInstanceKey] = useState(() => `petak-map-${Math.random().toString(36).slice(2, 9)}`);
-
-  const initialCenter = useMemo<LatLngPoint>(() => {
-    const lat = polygon.reduce((s, p) => s + p[0], 0) / 4;
-    const lon = polygon.reduce((s, p) => s + p[1], 0) / 4;
-    return [lat, lon];
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const vertexIcons = useMemo(
-    () => [0, 1, 2, 3].map((idx) => createVertexIcon(idx)),
-    []
-  );
-
-  const updateCorner = (
-    cornerIndex: number,
-    lat: number,
-    lng: number,
-    commit: boolean,
-    marker?: L.Marker
-  ) => {
-    const next: QuadPolygon = [
-      polygon[0],
-      polygon[1],
-      polygon[2],
-      polygon[3],
-    ];
-    next[cornerIndex] = [
-      Math.round(lat * 1_000_000) / 1_000_000,
-      Math.round(lng * 1_000_000) / 1_000_000,
-    ];
-
-    if (!isConvexQuad(next)) {
-      if (commit && marker) {
-        marker.setLatLng(polygon[cornerIndex]);
-      }
-      return;
-    }
-
-    onPolygonDrag(next);
-    if (commit) {
-      onPolygonCommit(next);
-    }
-  };
-
-  const handleMoveToCenter = (lat: number, lon: number) => {
-    const nextQuad = createDefaultQuadAround(lat, lon, 108, 84);
-    onPolygonDrag(nextQuad);
-    onPolygonCommit(nextQuad);
-  };
-
-  const isSatellite = basemap === 'satellite';
-
-  return (
-    <div
-      data-lenis-prevent
-      className="relative isolate z-0 h-full w-full overflow-hidden rounded-2xl border border-[#C8D6BC] bg-[#E7F0DF]"
-    >
-      <MapContainer
-        key={mapInstanceKey}
-        center={initialCenter}
-        zoom={17}
-        minZoom={5}
-        maxZoom={20}
-        zoomControl={false}
-        scrollWheelZoom
-        className="h-full w-full z-0"
-      >
-        <BasemapController mode={basemap} />
-        <MapViewportSync polygon={polygon} flyTrigger={flyTrigger} />
-        <CustomMapControls
-          polygon={polygon}
-          onResetPolygon={onResetPolygon}
-          onMoveToCenter={handleMoveToCenter}
-        />
-
-        {/* Sub-zona hasil preset 1x1 / 1x2 / 1x3 / 2x2 */}
-        {zones.map((zone) => {
-          const palette = ZONE_PALETTE[zone.zone_code];
-          const isSelected = zone.zone_code === selectedZoneId;
-          return (
-            <Polygon
-              key={zone.zone_code}
-              positions={zone.polygon}
-              pathOptions={{
-                color: isSelected
-                  ? '#E19F15'
-                  : isSatellite
-                    ? '#FAFBF5'
-                    : '#325711',
-                weight: isSelected ? 2.6 : 1.5,
-                fillColor: palette.fill,
-                fillOpacity: isSelected ? 0.38 : 0.24,
-                dashArray: isSelected ? undefined : '5 4',
-              }}
-              eventHandlers={{
-                click: () => onSelectZone(zone.zone_code),
-              }}
-            />
-          );
-        })}
-
-        {/* Batas luar poligon 4 titik */}
-        <Polygon
-          positions={polygon}
-          interactive={false}
-          pathOptions={{
-            color: isSatellite ? '#FAFBF5' : '#27460D',
-            weight: 3,
-            fillOpacity: 0,
-          }}
-        />
-
-        {/* Label mengambang tiap zona */}
-        {zones.map((zone) => (
-          <Marker
-            key={`label-${zone.zone_code}`}
-            position={zone.centroid}
-            icon={createZoneLabelIcon(zone, zone.zone_code === selectedZoneId)}
-            eventHandlers={{
-              click: () => onSelectZone(zone.zone_code),
-            }}
-          />
-        ))}
-
-        {/* 4 titik sudut poligon yang bisa digeser */}
-        {polygon.map((point, idx) => (
-          <Marker
-            key={`vertex-${idx}`}
-            position={point}
-            draggable
-            icon={vertexIcons[idx]}
-            zIndexOffset={600}
-            eventHandlers={{
-              drag: (e) => {
-                const marker = e.target as L.Marker;
+              const applyCornerMove = (commit: boolean) => {
                 const { lat, lng } = marker.getLatLng();
-                updateCorner(idx, lat, lng, false, marker);
-              },
-              dragend: (e) => {
-                const marker = e.target as L.Marker;
-                const { lat, lng } = marker.getLatLng();
-                updateCorner(idx, lat, lng, true, marker);
-              },
-            }}
-          />
-        ))}
-      </MapContainer>
+                const current = polygonRef.current;
+                const next: QuadPolygon = [
+                  current[0],
+                  current[1],
+                  current[2],
+                  current[3],
+                ];
+                next[idx] = [
+                  Math.round(lat * 1_000_000) / 1_000_000,
+                  Math.round(lng * 1_000_000) / 1_000_000,
+                ];
 
-      {/* Switcher Layer Peta (Satelit untuk Lahan | Peta Jalan OSM) */}
-      <div className="pointer-events-auto absolute left-3 top-3 z-[450]">
-        <div className="inline-flex items-center rounded-full border border-[#DCE2D7] bg-[#FAFBF5]/95 p-0.5 shadow-md backdrop-blur-sm">
-          <button
-            type="button"
-            onClick={() => setBasemap('satellite')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-              isSatellite
-                ? 'bg-[#325711] text-white'
-                : 'text-[#4E5B46] hover:text-[#1F241D]'
-            }`}
-          >
-            <Satellite className="h-3 w-3" />
-            <span>Satelit</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setBasemap('street')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-              !isSatellite
-                ? 'bg-[#325711] text-white'
-                : 'text-[#4E5B46] hover:text-[#1F241D]'
-            }`}
-          >
-            <MapIcon className="h-3 w-3" />
-            <span>Peta Jalan</span>
-          </button>
-        </div>
-      </div>
+                if (!isConvexQuad(next)) {
+                  if (commit) {
+                    marker.setLatLng(current[idx]);
+                  }
+                  return;
+                }
 
-      {/* Petunjuk Geser Titik Sudut */}
-      <div className="pointer-events-none absolute left-1/2 top-3 z-[440] hidden -translate-x-1/2 sm:block">
-        <div className="rounded-full border border-[#DCE2D7] bg-[#FAFBF5]/92 px-3.5 py-1 text-[11px] font-medium text-[#2E3629] shadow-sm backdrop-blur-sm whitespace-nowrap">
-          Geser 4 titik sudut untuk sesuaikan batas petak
-        </div>
-      </div>
+                polygonRef.current = next;
+                onPolygonDragRef.current(next);
+                if (commit) {
+                  onPolygonCommitRef.current(next);
+                }
+              };
 
-      {/* Legend Zona di Kiri Bawah */}
-      <div className="pointer-events-auto absolute bottom-3 left-3 z-[440] max-w-[60%]">
-        <div className="flex flex-wrap items-center gap-1 rounded-full border border-[#DCE2D7] bg-[#FAFBF5]/95 px-2 py-1 shadow-md backdrop-blur-sm">
-          {zones.map((zone) => {
+      marker.on('dragstart', () => {
+            draggingIdxRef.current = idx;
+          });
+          marker.on('drag', () => {
+            applyCornerMove(false);
+          });
+          marker.on('dragend', () => {
+            draggingIdxRef.current = null;
+            applyCornerMove(true);
+          });
+
+            return marker;
+          });
+
+          vertexMarkersRef.current = markers;
+
+          // Pastikan ukuran peta selalu akurat setelah layout settle
+          const resizeRaf = window.requestAnimationFrame(() => {
+            map.invalidateSize();
+            map.fitBounds(L.latLngBounds(initialPoly), {
+              padding: [48, 48],
+              maxZoom: 18,
+            });
+          });
+
+          return () => {
+            window.cancelAnimationFrame(resizeRaf);
+            draggingIdxRef.current = null;
+            vertexMarkersRef.current = [];
+            overlayGroupRef.current = null;
+            basemapLayerRef.current = null;
+            mapRef.current = null;
+            map.remove();
+            mapEl.remove();
+          };
+        }, []);
+
+        // 2. Ganti basemap Satelit <-> Peta Jalan
+        useEffect(() => {
+            const map = mapRef.current;
+            if (!map) return;
+
+            if (basemapLayerRef.current) {
+              map.removeLayer(basemapLayerRef.current);
+              basemapLayerRef.current = null;
+            }
+
+            const nextTile = createBasemapLayer(basemap).addTo(map);
+            basemapLayerRef.current = nextTile;
+          }, [basemap]);
+
+        // 3. Sinkronisasi posisi 4 marker sudut + overlay poligon zona & label
+        useEffect(() => {
+          const overlayGroup = overlayGroupRef.current;
+          if (!overlayGroup) return;
+
+          // Sinkron posisi marker sudut (kecuali yang sedang digeser user)
+          vertexMarkersRef.current.forEach((marker, idx) => {
+            if (draggingIdxRef.current === idx) return;
+            const target = polygon[idx];
+            const cur = marker.getLatLng();
+            if (
+              Math.abs(cur.lat - target[0]) > 1e-7 ||
+              Math.abs(cur.lng - target[1]) > 1e-7
+            ) {
+              marker.setLatLng(target);
+            }
+          });
+
+          overlayGroup.clearLayers();
+          const isSat = basemap === 'satellite';
+
+          // Sub-zona sesuai template aktif
+          for (const zone of zones) {
             const palette = ZONE_PALETTE[zone.zone_code];
             const isSelected = zone.zone_code === selectedZoneId;
-            return (
+
+            const subPoly = L.polygon(zone.polygon, {
+              color: isSelected ? '#E19F15' : isSat ? '#FAFBF5' : '#325711',
+              weight: isSelected ? 2.6 : 1.5,
+              fillColor: palette.fill,
+              fillOpacity: isSelected ? 0.38 : 0.24,
+              dashArray: isSelected ? undefined : '5 4',
+            });
+            subPoly.on('click', () => onSelectZoneRef.current(zone.zone_code));
+            subPoly.addTo(overlayGroup);
+          }
+
+          // Batas luar poligon 4 titik
+          L.polygon(polygon, {
+            interactive: false,
+            color: isSat ? '#FAFBF5' : '#27460D',
+            weight: 3,
+            fillOpacity: 0,
+          }).addTo(overlayGroup);
+
+          // Label mengambang tiap zona
+          for (const zone of zones) {
+            const isSelected = zone.zone_code === selectedZoneId;
+            const labelMarker = L.marker(zone.centroid, {
+              icon: createZoneLabelIcon(zone, isSelected),
+              zIndexOffset: isSelected ? 400 : 250,
+            });
+            labelMarker.on('click', () => onSelectZoneRef.current(zone.zone_code));
+            labelMarker.addTo(overlayGroup);
+          }
+        }, [polygon, zones, selectedZoneId, basemap]);
+
+        // 4. Fly-to saat user mencari lokasi / GPS / reset / isi data demo
+        useEffect(() => {
+          if (flyTrigger === 0) return;
+          const map = mapRef.current;
+          if (!map) return;
+
+          const bounds = L.latLngBounds(polygonRef.current);
+          map.flyToBounds(bounds, {
+            padding: [48, 48],
+            maxZoom: 18,
+            duration: 0.75,
+          });
+      }, [flyTrigger]);
+
+    const handleZoomIn = () => {
+      mapRef.current?.zoomIn();
+    };
+
+      const handleZoomOut = () => {
+        mapRef.current?.zoomOut();
+      };
+
+      const handleFit = () => {
+        const map = mapRef.current;
+        if (!map) return;
+        const bounds = L.latLngBounds(polygon);
+        map.flyToBounds(bounds, { padding: [48, 48], maxZoom: 18, duration: 0.55 });
+      };
+
+      const handlePlaceHere = () => {
+        const map = mapRef.current;
+        if (!map) return;
+        const center = map.getCenter();
+        const nextQuad = createDefaultQuadAround(center.lat, center.lng, 108, 84);
+        onPolygonDrag(nextQuad);
+        onPolygonCommit(nextQuad);
+      };
+
+      const isSatellite = basemap === 'satellite';
+
+      return (
+          <div
+            data-lenis-prevent
+            className="relative isolate z-0 h-full w-full overflow-hidden rounded-2xl border border-[#C8D6BC] bg-[#E7F0DF]"
+          >
+            {/* Host DOM untuk Leaflet Native */}
+            <div ref={mapHostRef} className="z-0 h-full w-full" />
+
+            {/* Kontrol Kanan Atas */}
+            <div className="absolute right-3 top-3 z-[450] flex flex-col gap-1.5">
+              <div className="flex flex-col overflow-hidden rounded-2xl border border-[#DCE2D7] bg-[#FAFBF5]/95 shadow-md backdrop-blur-sm">
+                <button
+                  type="button"
+                  onClick={handleZoomIn}
+                  title="Perbesar peta"
+                  aria-label="Perbesar peta"
+                  className="flex h-8 w-8 items-center justify-center text-[#1F241D] transition-colors hover:bg-[#EAEFE4] cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+                <div className="h-px bg-[#DCE2D7]" />
+                <button
+                  type="button"
+                  onClick={handleZoomOut}
+                  title="Perkecil peta"
+                  aria-label="Perkecil peta"
+                  className="flex h-8 w-8 items-center justify-center text-[#1F241D] transition-colors hover:bg-[#EAEFE4] cursor-pointer"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <div className="h-px bg-[#DCE2D7]" />
+                <button
+                  type="button"
+                  onClick={handleFit}
+                  title="Fokus ke poligon lahan"
+                  aria-label="Fokus ke poligon lahan"
+                  className="flex h-8 w-8 items-center justify-center text-[#325711] transition-colors hover:bg-[#EAEFE4] cursor-pointer"
+                >
+                  <LocateFixed className="h-4 w-4" />
+                </button>
+              </div>
+
               <button
-                key={`legend-${zone.zone_code}`}
                 type="button"
-                onClick={() => onSelectZone(zone.zone_code)}
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
-                  isSelected
-                    ? 'bg-[#325711] text-white'
-                    : 'text-[#2E3629] hover:bg-[#EAEFE4]'
-                }`}
+                onClick={onResetPolygon}
+                title="Reset bentuk poligon 4 titik"
+                aria-label="Reset bentuk poligon 4 titik"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#DCE2D7] bg-[#FAFBF5]/95 text-[#4E5B46] shadow-md backdrop-blur-sm transition-colors hover:bg-[#EAEFE4] hover:text-[#1F241D] cursor-pointer"
               >
-                <span
-                  className="h-2 w-2 rounded-full shrink-0"
-                  style={{ backgroundColor: palette.dot }}
-                />
-                <span>{zone.zone_code}</span>
-                <span className="font-mono text-[10px] opacity-85 tabular-nums">
-                  {zone.area_hectares.toFixed(1).replace('.', ',')}ha
-                </span>
+                <RotateCcw className="h-3.5 w-3.5" />
               </button>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
+            </div>
+
+            {/* Tombol Taruh Poligon di Tengah Layar */}
+            <div className="absolute bottom-3 right-3 z-[450]">
+              <button
+                type="button"
+                onClick={handlePlaceHere}
+                title="Pindahkan poligon ke titik tengah tampilan peta saat ini"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE2D7] bg-[#FAFBF5]/95 px-3 py-1.5 text-[11px] font-semibold text-[#2E3629] shadow-md backdrop-blur-sm transition-all hover:bg-[#325711] hover:text-white active:scale-[0.98] cursor-pointer"
+              >
+                <Crosshair className="h-3.5 w-3.5" />
+                <span>Pindah ke Tengah Peta</span>
+              </button>
+            </div>
+
+                  {/* Switcher Layer Peta (Satelit untuk Lahan | Peta Jalan OSM) */}
+                  <div className="pointer-events-auto absolute left-3 top-3 z-[450]">
+                    <div className="inline-flex items-center rounded-full border border-[#DCE2D7] bg-[#FAFBF5]/95 p-0.5 shadow-md backdrop-blur-sm">
+                      <button
+                        type="button"
+                        onClick={() => setBasemap('satellite')}
+                        className={
+                          isSatellite
+                            ? 'inline-flex items-center gap-1.5 rounded-full bg-[#325711] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors cursor-pointer'
+                            : 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#4E5B46] transition-colors hover:text-[#1F241D] cursor-pointer'
+                        }
+                      >
+                        <Satellite className="h-3 w-3" />
+                        <span>Satelit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBasemap('street')}
+                        className={
+                          !isSatellite
+                            ? 'inline-flex items-center gap-1.5 rounded-full bg-[#325711] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors cursor-pointer'
+                            : 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#4E5B46] transition-colors hover:text-[#1F241D] cursor-pointer'
+                        }
+                      >
+                        <MapIcon className="h-3 w-3" />
+                        <span>Peta Jalan</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Petunjuk Geser Titik Sudut */}
+                  <div className="pointer-events-none absolute left-1/2 top-3 z-[440] hidden -translate-x-1/2 sm:block">
+                    <div className="rounded-full border border-[#DCE2D7] bg-[#FAFBF5]/92 px-3.5 py-1 text-[11px] font-medium text-[#2E3629] shadow-sm backdrop-blur-sm whitespace-nowrap">
+                      Geser 4 titik sudut untuk sesuaikan batas petak
+                    </div>
+                  </div>
+
+                  {/* Legend Zona di Kiri Bawah */}
+                  <div className="pointer-events-auto absolute bottom-3 left-3 z-[440] max-w-[60%]">
+                    <div className="flex flex-wrap items-center gap-1 rounded-full border border-[#DCE2D7] bg-[#FAFBF5]/95 px-2 py-1 shadow-md backdrop-blur-sm">
+                      {zones.map((zone) => {
+                        const palette = ZONE_PALETTE[zone.zone_code];
+                        const isSelected = zone.zone_code === selectedZoneId;
+                        return (
+                          <button
+                            key={`legend-${zone.zone_code}`}
+                            type="button"
+                            onClick={() => onSelectZone(zone.zone_code)}
+                            className={
+                              isSelected
+                                ? 'inline-flex items-center gap-1 rounded-full bg-[#325711] px-2 py-0.5 text-[10.5px] font-semibold text-white transition-colors cursor-pointer'
+                                : 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold text-[#2E3629] transition-colors hover:bg-[#EAEFE4] cursor-pointer'
+                            }
+                          >
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: palette.dot }}
+                            />
+                            <span>{zone.zone_code}</span>
+                            <span className="font-mono text-[10px] opacity-85 tabular-nums">
+                              {zone.area_hectares.toFixed(1).replace('.', ',')}ha
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+                );
 }
