@@ -154,7 +154,9 @@ export default function FarmWorkspaceStage2({
   const [isRunningWhatIf, setIsRunningWhatIf] = useState(false);
   const [whatIfStep, setWhatIfStep] = useState<string | null>(null);
   const [isBriefModalOpen, setIsBriefModalOpen] = useState(false);
+  const [isRetakingSnapshot, setIsRetakingSnapshot] = useState(false);
   const [briefSnapshotUrl, setBriefSnapshotUrl] = useState<string | null>(null);
+  const [snapshotNotice, setSnapshotNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -216,6 +218,31 @@ export default function FarmWorkspaceStage2({
     if (dataUrl) {
       setFarmSnapshot(farm.id, dataUrl);
     }
+    return dataUrl;
+  };
+
+  const handleOpenBriefModal = () => {
+    setIsRetakingSnapshot(false);
+    setSnapshotNotice(null);
+    handleRefreshSnapshot();
+    setIsBriefModalOpen(true);
+  };
+
+  const handleStartRetakeSnapshot = () => {
+    setIsBriefModalOpen(false);
+    setIsRetakingSnapshot(true);
+  };
+
+  const handleConfirmRetakeSnapshot = () => {
+    const captured = handleRefreshSnapshot();
+    setIsRetakingSnapshot(false);
+    setSnapshotNotice(captured ? 'Diperbarui' : null);
+    setIsBriefModalOpen(true);
+  };
+
+  const handleCancelRetakeSnapshot = () => {
+    setIsRetakingSnapshot(false);
+    setIsBriefModalOpen(true);
   };
 
   // Simpan cuplikan 3D WebGL otomatis ke store agar tampil pada kartu di halaman Lahan Tersimpan
@@ -230,11 +257,6 @@ export default function FarmWorkspaceStage2({
 
     return () => window.clearTimeout(timer);
   }, [farm.id, activeScene, activeLayer, setFarmSnapshot]);
-
-  const handleOpenBriefModal = () => {
-    handleRefreshSnapshot();
-    setIsBriefModalOpen(true);
-  };
 
   const activeZone = useMemo(
     () => farm.zones.find((z) => z.zone_code === selectedZoneId) ?? farm.zones[0],
@@ -425,40 +447,40 @@ export default function FarmWorkspaceStage2({
               <User className="h-4 w-4" />
             </button>
 
-              <div className="invisible pointer-events-none absolute right-0 top-full w-60 pt-2 opacity-0 transition-all duration-150 group-hover:visible group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:visible group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-                <div className="overflow-hidden rounded-2xl border border-[#E3E9DC] bg-white p-1.5 shadow-[0_12px_28px_-6px_rgba(29,44,17,0.16)]">
-                  <Link
-                    href="/dashboard/lahan"
-                    className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#1D2C11] transition-colors hover:bg-[#EEF3E6] hover:text-[#2D5512]"
-                  >
-                    <span className="inline-flex items-center gap-2.5">
-                      <Box className="h-4 w-4 text-[#2D5512]" />
-                      <span>Lahan Tersimpan</span>
-                    </span>
-                    <span className="rounded-full bg-[#EEF4E5] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#2D5512] tabular-nums">
-                      {farmsCount}/{MAX_FARMS_PER_ACCOUNT}
-                    </span>
-                  </Link>
-                  <Link
-                    href="/dashboard"
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#1D2C11] transition-colors hover:bg-[#EEF3E6] hover:text-[#2D5512]"
-                  >
-                    <LayoutGrid className="h-4 w-4 text-[#2D5512]" />
-                    <span>Setup Lahan Baru</span>
-                  </Link>
-                  <div className="my-1 border-t border-[#EDF1E8]" />
-                  <Link
-                    href="/sign-in"
-                    onClick={() => resetStore()}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    <span>Logout</span>
-                  </Link>
-                </div>
+            <div className="invisible pointer-events-none absolute right-0 top-full w-60 pt-2 opacity-0 transition-all duration-150 group-hover:visible group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:visible group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+              <div className="overflow-hidden rounded-2xl border border-[#E3E9DC] bg-white p-1.5 shadow-[0_12px_28px_-6px_rgba(29,44,17,0.16)]">
+                <Link
+                  href="/dashboard/lahan"
+                  className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#1D2C11] transition-colors hover:bg-[#EEF3E6] hover:text-[#2D5512]"
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Box className="h-4 w-4 text-[#2D5512]" />
+                    <span>Lahan Tersimpan</span>
+                  </span>
+                  <span className="rounded-full bg-[#EEF4E5] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#2D5512] tabular-nums">
+                    {farmsCount}/{MAX_FARMS_PER_ACCOUNT}
+                  </span>
+                </Link>
+                <Link
+                  href="/dashboard"
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#1D2C11] transition-colors hover:bg-[#EEF3E6] hover:text-[#2D5512]"
+                >
+                  <LayoutGrid className="h-4 w-4 text-[#2D5512]" />
+                  <span>Setup Lahan Baru</span>
+                </Link>
+                <div className="my-1 border-t border-[#EDF1E8]" />
+                <Link
+                  href="/sign-in"
+                  onClick={() => resetStore()}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Logout</span>
+                </Link>
               </div>
             </div>
           </div>
+        </div>
       </header>
 
       {/* ================= MAIN WORKSPACE ================= */}
@@ -581,6 +603,35 @@ export default function FarmWorkspaceStage2({
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     {analyzeStep}
                   </span>
+                </div>
+              )}
+
+              {/* Mode Ambil Ulang Foto 3D untuk Decision Brief */}
+              {isRetakingSnapshot && (
+                <div className="absolute left-1/2 top-16 z-30 flex max-w-[calc(100%-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2.5 rounded-2xl border border-[#B9CFA0] bg-[#FAFBF7]/95 px-4 py-2.5 shadow-[0_14px_34px_-8px_rgba(29,44,17,0.28)] backdrop-blur-md animate-auth-fade-slide">
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#1D2C11]">
+                    <Camera className="h-4 w-4 shrink-0 text-[#2D5512]" />
+                    <span>
+                      Putar / zoom peta 3D ke sudut yang diinginkan
+                    </span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleConfirmRetakeSnapshot}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#2D5512] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#23430D] cursor-pointer"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>Ambil Foto 3D</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelRetakeSnapshot}
+                      className="rounded-full border border-[#DCE5D5] bg-white px-3 py-1.5 text-xs font-semibold text-[#4E5B46] transition-colors hover:bg-[#EEF3E6] cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -808,15 +859,20 @@ export default function FarmWorkspaceStage2({
         scene={activeScene}
         whatIfHistory={whatIfHistory}
         snapshotDataUrl={briefSnapshotUrl}
+        snapshotNotice={snapshotNotice}
         activeLayerLabel={activeLayerLabel}
         isAnalyzing={isAnalyzing}
-        onClose={() => setIsBriefModalOpen(false)}
-        onRefreshSnapshot={handleRefreshSnapshot}
+        onClose={() => {
+          setIsBriefModalOpen(false);
+          setSnapshotNotice(null);
+        }}
+        onStartRetakeSnapshot={handleStartRetakeSnapshot}
         onRunAnalyze={async () => {
           const nextScene = await handleAnalyzePlan();
           if (nextScene) {
             setTimeout(() => {
               handleRefreshSnapshot();
+              setSnapshotNotice('Diperbarui');
             }, 220);
           }
           return nextScene;
