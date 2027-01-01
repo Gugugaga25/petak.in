@@ -87,6 +87,7 @@ interface FarmStoreState {
   selectedZoneId: ZoneId;
   baseSceneByFarm: Record<string, SceneState>;
   activeSceneByFarm: Record<string, SceneState>;
+  snapshotsByFarm: Record<string, string>;
   whatIfHistoryByFarm: Record<string, WhatIfChatEntry[]>;
   whatIfCacheL0: Record<string, WhatIfL0CacheEntry>;
   addFarm: (farm: FarmRecord) => void;
@@ -94,6 +95,7 @@ interface FarmStoreState {
   setActiveFarmId: (farmId: string) => void;
   setSelectedZoneId: (zoneId: ZoneId) => void;
   setAnalyzeScene: (farmId: string, scene: SceneState) => void;
+  setFarmSnapshot: (farmId: string, dataUrl: string) => void;
   applyScenePatch: (farmId: string, patch: ScenePatch) => boolean;
   swapZoneAlternative: (
     farmId: string,
@@ -114,6 +116,7 @@ export const useFarmStore = create<FarmStoreState>((set, get) => ({
   selectedZoneId: 'Z-A',
   baseSceneByFarm: {},
   activeSceneByFarm: {},
+  snapshotsByFarm: {},
   whatIfHistoryByFarm: {},
   whatIfCacheL0: {},
 
@@ -137,9 +140,11 @@ export const useFarmStore = create<FarmStoreState>((set, get) => ({
       get().activeFarmId === farmId ? remaining[0]?.id ?? '' : get().activeFarmId;
     const nextBase = { ...get().baseSceneByFarm };
     const nextScenes = { ...get().activeSceneByFarm };
+    const nextSnapshots = { ...get().snapshotsByFarm };
     const nextHistory = { ...get().whatIfHistoryByFarm };
     delete nextBase[farmId];
     delete nextScenes[farmId];
+    delete nextSnapshots[farmId];
     delete nextHistory[farmId];
 
     // Bersihkan cache L0 milik lahan yang dihapus (isolasi antar-lahan)
@@ -155,6 +160,7 @@ export const useFarmStore = create<FarmStoreState>((set, get) => ({
       activeFarmId: nextActive,
       baseSceneByFarm: nextBase,
       activeSceneByFarm: nextScenes,
+      snapshotsByFarm: nextSnapshots,
       whatIfHistoryByFarm: nextHistory,
       whatIfCacheL0: nextCache,
     });
@@ -170,6 +176,11 @@ export const useFarmStore = create<FarmStoreState>((set, get) => ({
       baseSceneByFarm: { ...state.baseSceneByFarm, [farmId]: scene },
       activeSceneByFarm: { ...state.activeSceneByFarm, [farmId]: scene },
       whatIfHistoryByFarm: { ...state.whatIfHistoryByFarm, [farmId]: [] },
+    })),
+
+  setFarmSnapshot: (farmId, dataUrl) =>
+    set((state) => ({
+      snapshotsByFarm: { ...state.snapshotsByFarm, [farmId]: dataUrl },
     })),
 
   applyScenePatch: (farmId, patch) => {
@@ -300,6 +311,7 @@ export const useFarmStore = create<FarmStoreState>((set, get) => ({
       selectedZoneId: 'Z-A',
       baseSceneByFarm: {},
       activeSceneByFarm: {},
+      snapshotsByFarm: {},
       whatIfHistoryByFarm: {},
       whatIfCacheL0: {},
     });

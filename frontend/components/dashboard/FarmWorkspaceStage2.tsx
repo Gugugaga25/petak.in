@@ -25,6 +25,7 @@ import PetakLogo from '@/components/PetakLogo';
 import ZoneInspectorPanel from '@/components/panels/ZoneInspectorPanel';
 import WhatIfSimulatorPanel from '@/components/panels/WhatIfSimulatorPanel';
 import {
+  MAX_FARMS_PER_ACCOUNT,
   type FarmRecord,
   type PlantedCrop,
   type SceneState,
@@ -119,6 +120,7 @@ export default function FarmWorkspaceStage2({
   const viewportContainerRef = useRef<HTMLDivElement | null>(null);
   const workspaceRowRef = useRef<HTMLDivElement | null>(null);
 
+  const farmsCount = useFarmStore((s) => s.farms.length);
   const selectedZoneId = useFarmStore((s) => s.selectedZoneId);
   const setSelectedZoneId = useFarmStore((s) => s.setSelectedZoneId);
   const activeScene = useFarmStore((s) => s.activeSceneByFarm[farm.id] ?? null);
@@ -127,11 +129,13 @@ export default function FarmWorkspaceStage2({
   );
   const whatIfCacheL0 = useFarmStore((s) => s.whatIfCacheL0);
   const setAnalyzeScene = useFarmStore((s) => s.setAnalyzeScene);
+  const setFarmSnapshot = useFarmStore((s) => s.setFarmSnapshot);
   const applyScenePatch = useFarmStore((s) => s.applyScenePatch);
   const swapZoneAlternative = useFarmStore((s) => s.swapZoneAlternative);
   const resetWhatIfToBase = useFarmStore((s) => s.resetWhatIfToBase);
   const appendWhatIfEntry = useFarmStore((s) => s.appendWhatIfEntry);
   const setWhatIfCacheL0 = useFarmStore((s) => s.setWhatIfCacheL0);
+  const resetStore = useFarmStore((s) => s.resetStore);
 
   const [activeLayer, setActiveLayer] = useState<SpatialLayerMode>('komoditas');
   const [isWhatIfOpen, setIsWhatIfOpen] = useState(false);
@@ -209,7 +213,23 @@ export default function FarmWorkspaceStage2({
   const handleRefreshSnapshot = () => {
     const dataUrl = dioramaRef.current?.captureSnapshot() ?? null;
     setBriefSnapshotUrl(dataUrl);
+    if (dataUrl) {
+      setFarmSnapshot(farm.id, dataUrl);
+    }
   };
+
+  // Simpan cuplikan 3D WebGL otomatis ke store agar tampil pada kartu di halaman Lahan Tersimpan
+  useEffect(() => {
+    const delayMs = activeScene ? 360 : 850;
+    const timer = window.setTimeout(() => {
+      const dataUrl = dioramaRef.current?.captureSnapshot();
+      if (dataUrl) {
+        setFarmSnapshot(farm.id, dataUrl);
+      }
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [farm.id, activeScene, activeLayer, setFarmSnapshot]);
 
   const handleOpenBriefModal = () => {
     handleRefreshSnapshot();
@@ -405,27 +425,40 @@ export default function FarmWorkspaceStage2({
               <User className="h-4 w-4" />
             </button>
 
-            <div className="invisible pointer-events-none absolute right-0 top-full w-56 pt-2 opacity-0 transition-all duration-150 group-hover:visible group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:visible group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-              <div className="overflow-hidden rounded-2xl border border-[#E3E9DC] bg-white p-1.5 shadow-[0_12px_28px_-6px_rgba(29,44,17,0.16)]">
-                <Link
-                  href="/dashboard"
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#1D2C11] transition-colors hover:bg-[#EEF3E6] hover:text-[#2D5512]"
-                >
-                  <LayoutGrid className="h-4 w-4 text-[#2D5512]" />
-                  <span>Dashboard Lahan Saya</span>
-                </Link>
-                <div className="my-1 border-t border-[#EDF1E8]" />
-                <Link
-                  href="/sign-in"
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
-                >
-                  <LogOut className="h-4 w-4" />
-                  <span>Logout</span>
-                </Link>
+              <div className="invisible pointer-events-none absolute right-0 top-full w-60 pt-2 opacity-0 transition-all duration-150 group-hover:visible group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:visible group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+                <div className="overflow-hidden rounded-2xl border border-[#E3E9DC] bg-white p-1.5 shadow-[0_12px_28px_-6px_rgba(29,44,17,0.16)]">
+                  <Link
+                    href="/dashboard/lahan"
+                    className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#1D2C11] transition-colors hover:bg-[#EEF3E6] hover:text-[#2D5512]"
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <Box className="h-4 w-4 text-[#2D5512]" />
+                      <span>Lahan Tersimpan</span>
+                    </span>
+                    <span className="rounded-full bg-[#EEF4E5] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#2D5512] tabular-nums">
+                      {farmsCount}/{MAX_FARMS_PER_ACCOUNT}
+                    </span>
+                  </Link>
+                  <Link
+                    href="/dashboard"
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#1D2C11] transition-colors hover:bg-[#EEF3E6] hover:text-[#2D5512]"
+                  >
+                    <LayoutGrid className="h-4 w-4 text-[#2D5512]" />
+                    <span>Setup Lahan Baru</span>
+                  </Link>
+                  <div className="my-1 border-t border-[#EDF1E8]" />
+                  <Link
+                    href="/sign-in"
+                    onClick={() => resetStore()}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Logout</span>
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
-        </div>
       </header>
 
       {/* ================= MAIN WORKSPACE ================= */}
@@ -724,71 +757,71 @@ export default function FarmWorkspaceStage2({
         </div>
       </main>
 
-        {/* Floating Round Trigger Button PANDU + Hover-only Compact Tooltip */}
-        <div className="fixed bottom-6 right-6 z-50 flex items-center">
-          <button
-            type="button"
-            onClick={() => setIsWhatIfOpen((prev) => !prev)}
-            aria-label={
-              isWhatIfOpen ? 'Tutup diskusi PANDU' : 'Diskusi dengan PANDU'
-            }
-            className="peer relative flex h-14 w-14 items-center justify-center rounded-full border border-[#DCE5D5] bg-white shadow-[0_12px_28px_-6px_rgba(29,44,17,0.28)] transition-all duration-200 hover:scale-105 hover:border-[#2D5512]/50 hover:shadow-[0_16px_34px_-8px_rgba(29,44,17,0.34)] active:scale-95 cursor-pointer"
-          >
-            {isWhatIfOpen ? (
-              <X className="h-5 w-5 text-[#2D5512]" />
-            ) : (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src="/logo%20petak.in.svg"
-                alt="PANDU"
-                className="h-8 w-8 object-contain"
-              />
-            )}
-            {!isWhatIfOpen && whatIfHistory.length > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#2D5512] px-1 text-[10px] font-bold text-white shadow-sm tabular-nums">
-                {whatIfHistory.length}
-              </span>
-            )}
-          </button>
+      {/* Floating Round Trigger Button PANDU + Hover-only Compact Tooltip */}
+      <div className="fixed bottom-6 right-6 z-50 flex items-center">
+        <button
+          type="button"
+          onClick={() => setIsWhatIfOpen((prev) => !prev)}
+          aria-label={
+            isWhatIfOpen ? 'Tutup diskusi PANDU' : 'Diskusi dengan PANDU'
+          }
+          className="peer relative flex h-14 w-14 items-center justify-center rounded-full border border-[#DCE5D5] bg-white shadow-[0_12px_28px_-6px_rgba(29,44,17,0.28)] transition-all duration-200 hover:scale-105 hover:border-[#2D5512]/50 hover:shadow-[0_16px_34px_-8px_rgba(29,44,17,0.34)] active:scale-95 cursor-pointer"
+        >
+          {isWhatIfOpen ? (
+            <X className="h-5 w-5 text-[#2D5512]" />
+          ) : (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src="/logo%20petak.in.svg"
+              alt="PANDU"
+              className="h-8 w-8 object-contain"
+            />
+          )}
+          {!isWhatIfOpen && whatIfHistory.length > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#2D5512] px-1 text-[10px] font-bold text-white shadow-sm tabular-nums">
+              {whatIfHistory.length}
+            </span>
+          )}
+        </button>
 
-          <div
-            role="tooltip"
-            className="pointer-events-none absolute right-full mr-3 flex items-center gap-2 whitespace-nowrap rounded-full border border-[#DCE5D5] bg-white/95 px-3 py-1.5 text-[11.5px] font-semibold tracking-tight text-[#1D2C11] shadow-[0_8px_22px_-6px_rgba(29,44,17,0.22)] backdrop-blur-md opacity-0 translate-x-1.5 scale-95 transition-all duration-200 ease-out peer-hover:translate-x-0 peer-hover:scale-100 peer-hover:opacity-100"
-          >
-            <span
-              className={cx(
-                'h-1.5 w-1.5 shrink-0 rounded-full',
-                isWhatIfOpen ? 'bg-[#7A8772]' : 'bg-[#4E943B]'
-              )}
-            />
-            <span>{isWhatIfOpen ? 'Tutup PANDU' : 'Diskusi dengan PANDU'}</span>
-            <span
-              aria-hidden="true"
-              className="absolute -right-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-r border-t border-[#DCE5D5] bg-white/95"
-            />
-          </div>
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute right-full mr-3 flex items-center gap-2 whitespace-nowrap rounded-full border border-[#DCE5D5] bg-white/95 px-3 py-1.5 text-[11.5px] font-semibold tracking-tight text-[#1D2C11] shadow-[0_8px_22px_-6px_rgba(29,44,17,0.22)] backdrop-blur-md opacity-0 translate-x-1.5 scale-95 transition-all duration-200 ease-out peer-hover:translate-x-0 peer-hover:scale-100 peer-hover:opacity-100"
+        >
+          <span
+            className={cx(
+              'h-1.5 w-1.5 shrink-0 rounded-full',
+              isWhatIfOpen ? 'bg-[#7A8772]' : 'bg-[#4E943B]'
+            )}
+          />
+          <span>{isWhatIfOpen ? 'Tutup PANDU' : 'Diskusi dengan PANDU'}</span>
+          <span
+            aria-hidden="true"
+            className="absolute -right-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-r border-t border-[#DCE5D5] bg-white/95"
+          />
         </div>
-
-        <DecisionBriefModal
-          isOpen={isBriefModalOpen}
-          farm={farm}
-          scene={activeScene}
-          whatIfHistory={whatIfHistory}
-          snapshotDataUrl={briefSnapshotUrl}
-          activeLayerLabel={activeLayerLabel}
-          isAnalyzing={isAnalyzing}
-          onClose={() => setIsBriefModalOpen(false)}
-          onRefreshSnapshot={handleRefreshSnapshot}
-          onRunAnalyze={async () => {
-            const nextScene = await handleAnalyzePlan();
-            if (nextScene) {
-              setTimeout(() => {
-                handleRefreshSnapshot();
-              }, 220);
-            }
-            return nextScene;
-          }}
-        />
       </div>
-      );
+
+      <DecisionBriefModal
+        isOpen={isBriefModalOpen}
+        farm={farm}
+        scene={activeScene}
+        whatIfHistory={whatIfHistory}
+        snapshotDataUrl={briefSnapshotUrl}
+        activeLayerLabel={activeLayerLabel}
+        isAnalyzing={isAnalyzing}
+        onClose={() => setIsBriefModalOpen(false)}
+        onRefreshSnapshot={handleRefreshSnapshot}
+        onRunAnalyze={async () => {
+          const nextScene = await handleAnalyzePlan();
+          if (nextScene) {
+            setTimeout(() => {
+              handleRefreshSnapshot();
+            }, 220);
+          }
+          return nextScene;
+        }}
+      />
+    </div>
+  );
 }
