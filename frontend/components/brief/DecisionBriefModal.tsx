@@ -7,7 +7,6 @@ import {
   Camera,
   Check,
   Download,
-  FileSpreadsheet,
   Loader2,
   Sparkles,
   X,
@@ -15,7 +14,6 @@ import {
 import DecisionBriefDocument from '@/components/brief/DecisionBriefDocument';
 import {
   BRIEF_CROP_LABELS,
-  buildDecisionBriefMarkdown,
   buildOrderedZoneRows,
   computeBriefMetrics,
   type DecisionBriefOptions,
@@ -34,10 +32,11 @@ interface DecisionBriefModalProps {
   scene: SceneState | null;
   whatIfHistory: WhatIfChatEntry[];
   snapshotDataUrl: string | null;
+  snapshotNotice?: string | null;
   activeLayerLabel: string;
   isAnalyzing: boolean;
   onClose: () => void;
-  onRefreshSnapshot: () => void;
+  onStartRetakeSnapshot: () => void;
   onRunAnalyze: () => Promise<SceneState | null>;
 }
 
@@ -78,10 +77,11 @@ export default function DecisionBriefModal({
   scene,
   whatIfHistory,
   snapshotDataUrl,
+  snapshotNotice,
   activeLayerLabel,
   isAnalyzing,
   onClose,
-  onRefreshSnapshot,
+  onStartRetakeSnapshot,
   onRunAnalyze,
 }: DecisionBriefModalProps) {
   const [options, setOptions] = useState<DecisionBriefOptions>({
@@ -144,21 +144,6 @@ export default function DecisionBriefModal({
     } finally {
       setIsExportingPdf(false);
     }
-  };
-
-  const handleDownloadMarkdown = () => {
-    const payload = buildPayload();
-    const md = buildDecisionBriefMarkdown(payload);
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `decision-brief-${slugifyFilename(farm.name)}.md`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    setExportSuccess('File Markdown (.md) berhasil diunduh.');
   };
 
   return (
@@ -243,58 +228,66 @@ export default function DecisionBriefModal({
             </div>
           )}
 
-          {/* Ringkasan Angka (4 kotak terpisah) */}
+          {/* Ringkasan Angka (4 kotak hijau pastel lebih tegas & menonjol) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-[#DCE5D2] bg-white px-4 py-3">
-              <p className="text-[11px] text-[#5F6859]">Luas lahan</p>
-              <p className="mt-1 text-lg font-semibold text-[#1F241D] tabular-nums">
-                {metrics.totalAreaHa.toFixed(2).replace('.', ',')}{' '}
-                <span className="text-xs font-normal text-[#5F6859]">Ha</span>
+            <div className="rounded-xl border border-[#B9CFA0] bg-[#DFECD0] px-4 py-3 shadow-[0_2px_10px_-4px_rgba(34,58,16,0.12)]">
+              <p className="text-[11px] font-semibold text-[#2E4F14]">
+                Luas lahan
               </p>
-              <p className="text-[11px] text-[#6F7868]">
+              <p className="mt-1 text-lg font-bold text-[#172B08] tabular-nums">
+                {metrics.totalAreaHa.toFixed(2).replace('.', ',')}{' '}
+                <span className="text-xs font-medium text-[#3C5B23]">Ha</span>
+              </p>
+              <p className="text-[11px] text-[#455E31]">
                 {farm.zone_count} zona ({farm.grid_layout})
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#DCE5D2] bg-white px-4 py-3">
-              <p className="text-[11px] text-[#5F6859]">Kesesuaian rata-rata</p>
-              <p className="mt-1 text-lg font-semibold text-[#325711] tabular-nums">
+            <div className="rounded-xl border border-[#B9CFA0] bg-[#DFECD0] px-4 py-3 shadow-[0_2px_10px_-4px_rgba(34,58,16,0.12)]">
+              <p className="text-[11px] font-semibold text-[#2E4F14]">
+                Kesesuaian rata-rata
+              </p>
+              <p className="mt-1 text-lg font-bold text-[#234B0B] tabular-nums">
                 {metrics.avgSuitability !== null ? metrics.avgSuitability : '—'}
                 {metrics.avgSuitability !== null && (
-                  <span className="text-xs font-normal text-[#5F6859]">
+                  <span className="text-xs font-medium text-[#3C5B23]">
                     {' '}
                     / 100
                   </span>
                 )}
               </p>
-              <p className="text-[11px] text-[#6F7868]">
+              <p className="text-[11px] text-[#455E31]">
                 Elevasi, tanah &amp; cuaca
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#DCE5D2] bg-white px-4 py-3">
-              <p className="text-[11px] text-[#5F6859]">Risiko rata-rata</p>
-              <p className="mt-1 text-lg font-semibold text-[#1F241D] tabular-nums">
+            <div className="rounded-xl border border-[#B9CFA0] bg-[#DFECD0] px-4 py-3 shadow-[0_2px_10px_-4px_rgba(34,58,16,0.12)]">
+              <p className="text-[11px] font-semibold text-[#2E4F14]">
+                Risiko rata-rata
+              </p>
+              <p className="mt-1 text-lg font-bold text-[#172B08] tabular-nums">
                 {metrics.avgRisk !== null ? metrics.avgRisk : '—'}
                 {metrics.avgRisk !== null && (
-                  <span className="text-xs font-normal text-[#5F6859]">
+                  <span className="text-xs font-medium text-[#3C5B23]">
                     {' '}
                     / 100
                   </span>
                 )}
               </p>
-              <p className="text-[11px] text-[#6F7868]">
+              <p className="text-[11px] text-[#455E31]">
                 Kategori {metrics.riskTierLabel.toLowerCase()}
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#DCE5D2] bg-white px-4 py-3">
-              <p className="text-[11px] text-[#5F6859]">Perlu perhatian</p>
-              <p className="mt-1 text-lg font-semibold text-[#1F241D] tabular-nums">
-                {metrics.attentionZoneCount}{' '}
-                <span className="text-xs font-normal text-[#5F6859]">zona</span>
+            <div className="rounded-xl border border-[#B9CFA0] bg-[#DFECD0] px-4 py-3 shadow-[0_2px_10px_-4px_rgba(34,58,16,0.12)]">
+              <p className="text-[11px] font-semibold text-[#2E4F14]">
+                Perlu perhatian
               </p>
-              <p className="text-[11px] text-[#6F7868]">
+              <p className="mt-1 text-lg font-bold text-[#172B08] tabular-nums">
+                {metrics.attentionZoneCount}{' '}
+                <span className="text-xs font-medium text-[#3C5B23]">zona</span>
+              </p>
+              <p className="text-[11px] text-[#455E31]">
                 {metrics.activeCropCount > 0
                   ? `${metrics.activeCropCount} komoditas`
                   : 'Risiko ≥ 45'}
@@ -306,14 +299,27 @@ export default function DecisionBriefModal({
           <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
             {/* Preview Peta 3D */}
             <div className="flex flex-col md:col-span-5">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-medium text-[#1F241D]">
-                  Tampilan lahan 3D
-                </span>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-[#1F241D]">
+                    Tampilan lahan 3D
+                  </span>
+                  {snapshotNotice && (
+                    <span className="rounded-full bg-[#DFECD0] px-2 py-0.5 text-[10px] font-semibold text-[#234B0B]">
+                      {snapshotNotice}
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
-                  onClick={onRefreshSnapshot}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#325711] hover:underline cursor-pointer"
+                  onClick={() => {
+                    setOptions((prev) => ({
+                      ...prev,
+                      include3DSnapshot: true,
+                    }));
+                    onStartRetakeSnapshot();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#B9CFA0] bg-[#EBF3E0] px-2.5 py-1 text-[11px] font-semibold text-[#234B0B] transition-colors hover:bg-[#DFECD0] cursor-pointer"
                 >
                   <Camera className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>Ambil ulang</span>
@@ -326,7 +332,7 @@ export default function DecisionBriefModal({
                   <img
                     src={snapshotDataUrl}
                     alt="Tampilan 3D Lahan"
-                    className="h-36 w-full object-contain"
+                    className="h-36 w-full object-cover object-center"
                   />
                 </div>
               ) : (
@@ -429,17 +435,17 @@ export default function DecisionBriefModal({
             </div>
           </div>
 
-          {/* Tabel Perbandingan Zona (Gaya editorial/bersih) */}
-          <div className="overflow-hidden rounded-xl border border-[#DCE5D2] bg-white">
+          {/* Tabel Perbandingan Zona (Header menonjol hijau gelap) */}
+          <div className="overflow-hidden rounded-xl border border-[#C6D8B3] bg-white shadow-[0_2px_10px_-4px_rgba(34,58,16,0.08)]">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[660px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#E3EBD9] bg-[#F4F7EF] text-[11px] font-medium text-[#4E5B46]">
-                    <th className="w-[16%] px-4 py-2.5">Zona</th>
-                    <th className="w-[10%] px-3 py-2.5 text-right">Luas</th>
-                    <th className="w-[20%] px-3 py-2.5">Komoditas</th>
-                    <th className="w-[16%] px-3 py-2.5">Kesesuaian</th>
-                    <th className="w-[38%] px-4 py-2.5">Pertimbangan</th>
+                  <tr className="border-b border-[#23430D] bg-[#2D5512] text-[11.5px] font-semibold tracking-wide text-[#FAFBF5]">
+                    <th className="w-[16%] px-4 py-3">Zona</th>
+                    <th className="w-[10%] px-3 py-3 text-right">Luas</th>
+                    <th className="w-[20%] px-3 py-3">Komoditas</th>
+                    <th className="w-[16%] px-3 py-3">Kesesuaian</th>
+                    <th className="w-[38%] px-4 py-3">Pertimbangan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EDF2E7]">
@@ -503,11 +509,10 @@ export default function DecisionBriefModal({
                           </p>
                           <p className="mt-0.5 text-[11px] text-[#6F7868]">
                             {row.ai?.market_trend
-                              ? `Pasar ${row.ai.market_trend}${
-                                  row.ai.demand_level
-                                    ? ` · ${row.ai.demand_level}`
-                                    : ''
-                                }`
+                              ? `Pasar ${row.ai.market_trend}${row.ai.demand_level
+                                ? ` · ${row.ai.demand_level}`
+                                : ''
+                              }`
                               : 'Menunggu analisis'}
                           </p>
                         </td>
@@ -517,8 +522,8 @@ export default function DecisionBriefModal({
                             {row.ai
                               ? row.ai.reasoning
                               : `${row.physical.soil_texture}, pH ${row.physical.ph_level.toFixed(
-                                  1
-                                )}, drainase ${row.physical.drainage_score}/100.`}
+                                1
+                              )}, drainase ${row.physical.drainage_score}/100.`}
                           </p>
                           {row.ai?.warning_pin &&
                             row.ai.warning_pin.severity !== 'low' && (
@@ -546,20 +551,7 @@ export default function DecisionBriefModal({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-[#E3EBD9] bg-white px-6 py-3.5">
-          <button
-            type="button"
-            onClick={handleDownloadMarkdown}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4DEC9] bg-white px-3.5 py-2 text-xs font-medium text-[#2E3629] transition-colors hover:bg-[#F4F7EF] cursor-pointer"
-          >
-            <FileSpreadsheet
-              className="h-3.5 w-3.5 text-[#325711]"
-              strokeWidth={1.75}
-            />
-            <span>Unduh (.md)</span>
-          </button>
-
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#E3EBD9] bg-white px-6 py-3.5">
             <button
               type="button"
               onClick={onClose}
@@ -589,6 +581,5 @@ export default function DecisionBriefModal({
           </div>
         </div>
       </div>
-    </div>
-  );
+      );
 }

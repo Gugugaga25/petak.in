@@ -234,11 +234,49 @@ function CameraAndLabelProjector({
 
   useEffect(() => {
     onRegisterSnapshot(() => {
+      const SNAP_W = 1200;
+      const SNAP_H = 480;
+      const prevSize = new THREE.Vector2();
+      gl.getSize(prevSize);
+      const prevPixelRatio = gl.getPixelRatio();
+
       try {
-        gl.render(scene, camera);
-        return gl.domElement.toDataURL('image/png');
+        const snapCam = camera.clone();
+        if (snapCam instanceof THREE.PerspectiveCamera) {
+          snapCam.aspect = SNAP_W / SNAP_H;
+          snapCam.zoom = Math.min(snapCam.zoom, 0.88);
+          snapCam.updateProjectionMatrix();
+        }
+
+        gl.setPixelRatio(1);
+        gl.setSize(SNAP_W, SNAP_H, false);
+        gl.render(scene, snapCam);
+
+        // Komposit ke kanvas 2D dengan latar langit-hijau khas Petak.in agar rapi penuh kiri-kanan
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = SNAP_W;
+        outCanvas.height = SNAP_H;
+        const ctx = outCanvas.getContext('2d');
+        if (!ctx) {
+          return gl.domElement.toDataURL('image/png');
+        }
+
+        const grad = ctx.createLinearGradient(0, 0, 0, SNAP_H);
+        grad.addColorStop(0, '#D4E4EE');
+        grad.addColorStop(0.42, '#E2EDD6');
+        grad.addColorStop(0.74, '#E5F0D6');
+        grad.addColorStop(1, '#DAE8C6');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, SNAP_W, SNAP_H);
+        ctx.drawImage(gl.domElement, 0, 0, SNAP_W, SNAP_H);
+
+        return outCanvas.toDataURL('image/png');
       } catch {
         return null;
+      } finally {
+        gl.setPixelRatio(prevPixelRatio);
+        gl.setSize(prevSize.x, prevSize.y, false);
+        gl.render(scene, camera);
       }
     });
   }, [gl, scene, camera, onRegisterSnapshot]);
@@ -752,7 +790,7 @@ const TerrainDiorama3D = forwardRef<
         }}
       />
 
-        {/* Stage WebGL & Label Terpusat: lebar tetap saat panel PANDU slide agar 0 WebGL resize lag (60 FPS smooth) */}
+      {/* Stage WebGL & Label Terpusat: lebar tetap saat panel PANDU slide agar 0 WebGL resize lag (60 FPS smooth) */}
       <div
         style={
           stableCanvasWidth
@@ -765,124 +803,124 @@ const TerrainDiorama3D = forwardRef<
             : 'relative h-full w-full'
         }
       >
-      <Canvas
-        shadows
-        dpr={[1, 2]}
-        camera={{ position: [7.6, 5.8, 7.6], fov: 36, near: 0.1, far: 140 }}
-        gl={{
-          alpha: true,
-          antialias: true,
-          preserveDrawingBuffer: false,
-          powerPreference: 'high-performance',
-        }}
-      >
-        <DioramaSceneContent
-          {...props}
-          worldQuad={worldQuad}
-          slices={slices}
-          anchors={anchors}
-          controlsRef={controlsRef}
-          targetPosRef={targetPosRef}
-          targetLookRef={targetLookRef}
-          onProjectLabels={handleProjectLabels}
-          onCompassRotate={handleCompassRotate}
-          onRegisterSnapshot={registerSnapshot}
-        />
-      </Canvas>
+        <Canvas
+          shadows
+          dpr={[1, 2]}
+          camera={{ position: [7.6, 5.8, 7.6], fov: 36, near: 0.1, far: 140 }}
+          gl={{
+            alpha: true,
+            antialias: true,
+            preserveDrawingBuffer: false,
+            powerPreference: 'high-performance',
+          }}
+        >
+          <DioramaSceneContent
+            {...props}
+            worldQuad={worldQuad}
+            slices={slices}
+            anchors={anchors}
+            controlsRef={controlsRef}
+            targetPosRef={targetPosRef}
+            targetLookRef={targetLookRef}
+            onProjectLabels={handleProjectLabels}
+            onCompassRotate={handleCompassRotate}
+            onRegisterSnapshot={registerSnapshot}
+          />
+        </Canvas>
 
-      {/* Overlay Label Zona & Warning Pin (Stacked Pill Style seperti mockup) */}
-      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-        {slices.map((slice) => {
-          const zonePhys =
-            farm.zones.find((z) => z.zone_code === slice.zone_code) ??
-            farm.zones[0];
-          if (!zonePhys) return null;
+        {/* Overlay Label Zona & Warning Pin (Stacked Pill Style seperti mockup) */}
+        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          {slices.map((slice) => {
+            const zonePhys =
+              farm.zones.find((z) => z.zone_code === slice.zone_code) ??
+              farm.zones[0];
+            if (!zonePhys) return null;
 
-          const zoneAI = sceneState?.zones.find(
-            (z) => z.zone_id === slice.zone_code
-          );
-          const previewCrop = previewCropsByZone?.[slice.zone_code];
-          const effectiveCrop: CropType =
-            zoneAI?.crop ?? previewCrop ?? 'kosong';
-          const isSelected = selectedZoneId === slice.zone_code;
-          const warningPin = zoneAI?.warning_pin;
+            const zoneAI = sceneState?.zones.find(
+              (z) => z.zone_id === slice.zone_code
+            );
+            const previewCrop = previewCropsByZone?.[slice.zone_code];
+            const effectiveCrop: CropType =
+              zoneAI?.crop ?? previewCrop ?? 'kosong';
+            const isSelected = selectedZoneId === slice.zone_code;
+            const warningPin = zoneAI?.warning_pin;
 
-          const layerSubLabel =
-            activeLayer === 'elevasi'
-              ? `${zonePhys.elevation_avg} mdpl`
-              : activeLayer === 'kelembapan'
-                ? `Lembap ${zonePhys.moisture_level}`
-                : activeLayer === 'drainase'
-                  ? `Drainase ${zonePhys.drainage_score}`
-                  : effectiveCrop !== 'kosong'
-                    ? `${CROP_LABELS[effectiveCrop]} · ${zonePhys.elevation_avg} mdpl`
-                    : `${zonePhys.elevation_avg} mdpl`;
+            const layerSubLabel =
+              activeLayer === 'elevasi'
+                ? `${zonePhys.elevation_avg} mdpl`
+                : activeLayer === 'kelembapan'
+                  ? `Lembap ${zonePhys.moisture_level}`
+                  : activeLayer === 'drainase'
+                    ? `Drainase ${zonePhys.drainage_score}`
+                    : effectiveCrop !== 'kosong'
+                      ? `${CROP_LABELS[effectiveCrop]} · ${zonePhys.elevation_avg} mdpl`
+                      : `${zonePhys.elevation_avg} mdpl`;
 
-          return (
-            <div
-              key={`overlay-${slice.zone_code}`}
-              ref={(el) => {
-                labelRefs.current[slice.zone_code] = el;
-              }}
-              style={{ opacity: 0, willChange: 'transform' }}
-              className="absolute left-0 top-0 flex flex-col items-center gap-1 select-none"
-            >
-              {warningPin && warningPin.severity !== 'low' && (
+            return (
+              <div
+                key={`overlay-${slice.zone_code}`}
+                ref={(el) => {
+                  labelRefs.current[slice.zone_code] = el;
+                }}
+                style={{ opacity: 0, willChange: 'transform' }}
+                className="absolute left-0 top-0 flex flex-col items-center gap-1 select-none"
+              >
+                {warningPin && warningPin.severity !== 'low' && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectZone(slice.zone_code)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm whitespace-nowrap cursor-pointer ${warningPin.severity === 'high'
+                      ? 'border-[#FCA5A5] bg-[#FEF2F2]/95 text-[#B91C1C]'
+                      : 'border-[#FCD34D] bg-[#FFFBEB]/95 text-[#B45309]'
+                      }`}
+                  >
+                    <AlertTriangle className="h-2.5 w-2.5" />
+                    <span>{warningPin.title}</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => onSelectZone(slice.zone_code)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm whitespace-nowrap cursor-pointer ${warningPin.severity === 'high'
-                      ? 'border-[#FCA5A5] bg-[#FEF2F2]/95 text-[#B91C1C]'
-                      : 'border-[#FCD34D] bg-[#FFFBEB]/95 text-[#B45309]'
-                    }`}
-                >
-                  <AlertTriangle className="h-2.5 w-2.5" />
-                  <span>{warningPin.title}</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => onSelectZone(slice.zone_code)}
-                className={`flex min-w-[78px] flex-col items-center rounded-xl px-3 py-1.5 shadow-[0_8px_20px_-6px_rgba(29,44,17,0.22)] backdrop-blur-md transition-transform hover:scale-105 whitespace-nowrap cursor-pointer ${isSelected
+                  className={`flex min-w-[78px] flex-col items-center rounded-xl px-3 py-1.5 shadow-[0_8px_20px_-6px_rgba(29,44,17,0.22)] backdrop-blur-md transition-transform hover:scale-105 whitespace-nowrap cursor-pointer ${isSelected
                     ? 'bg-[#213B0C]/85 text-[#FAFBF5]'
                     : 'bg-white/65 text-[#1D2C11]'
-                  }`}
-              >
-                <span className="text-[11.5px] font-bold leading-tight tracking-tight">
-                  {zonePhys.zone_code}
-                </span>
-                <span
-                  className={`text-[10.5px] font-medium leading-tight tabular-nums ${isSelected ? 'text-[#DCE9C0]' : 'text-[#58654E]'
                     }`}
                 >
-                  {layerSubLabel}
-                </span>
-              </button>
-            </div>
-          );
-        })}
+                  <span className="text-[11.5px] font-bold leading-tight tracking-tight">
+                    {zonePhys.zone_code}
+                  </span>
+                  <span
+                    className={`text-[10.5px] font-medium leading-tight tabular-nums ${isSelected ? 'text-[#DCE9C0]' : 'text-[#58654E]'
+                      }`}
+                  >
+                    {layerSubLabel}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
-    </div>
 
-      {/* Kompas Utara (N) Dinamis di Kiri Atas Canvas (Selalu tetap menempel di sudut kiri viewport) */ }
-  <div
-    aria-label="Indikator arah utara"
-    className="pointer-events-none absolute left-4 top-[70px] z-20 flex h-11 w-11 flex-col items-center justify-center rounded-full bg-white/55 shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md"
-  >
-    <span className="text-[10px] font-bold leading-none text-[#1F241D]">
-      N
-    </span>
-    <div
-      ref={compassArrowRef}
-      className="mt-0.5 flex h-5 w-5 items-center justify-center transition-transform duration-75"
-    >
-      <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-        <path d="M12 2L16.5 13H7.5L12 2Z" fill="#2E3629" />
-        <path d="M12 22L7.5 13H16.5L12 22Z" fill="#B5C2AA" />
-      </svg>
-    </div>
-  </div>
+      {/* Kompas Utara (N) Dinamis di Kiri Atas Canvas (Selalu tetap menempel di sudut kiri viewport) */}
+      <div
+        aria-label="Indikator arah utara"
+        className="pointer-events-none absolute left-4 top-[70px] z-20 flex h-11 w-11 flex-col items-center justify-center rounded-full bg-white/55 shadow-[0_8px_24px_-6px_rgba(29,44,17,0.14)] backdrop-blur-md"
+      >
+        <span className="text-[10px] font-bold leading-none text-[#1F241D]">
+          N
+        </span>
+        <div
+          ref={compassArrowRef}
+          className="mt-0.5 flex h-5 w-5 items-center justify-center transition-transform duration-75"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+            <path d="M12 2L16.5 13H7.5L12 2Z" fill="#2E3629" />
+            <path d="M12 22L7.5 13H16.5L12 22Z" fill="#B5C2AA" />
+          </svg>
+        </div>
+      </div>
     </div >
   );
 });
