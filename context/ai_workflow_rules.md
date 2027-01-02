@@ -1,6 +1,6 @@
 # Aturan Alur Kerja AI (`context/ai_workflow_rules.md`)
 
-Versi 3.1 · 1 Januari 2027 · Acuan: `context/project_overview.md`, `context/architecture.md`, & `context/code_standards.md`
+Versi 3.2 · 2 Januari 2027 · Acuan: `context/project_overview.md`, `context/architecture.md`, & `context/code_standards.md`
 
 ## Pendekatan (*Approach*)
 
@@ -51,7 +51,7 @@ Jika suatu perubahan tidak dapat diverifikasi *end-to-end* dengan cepat, berarti
 ## Menangani Kebutuhan yang Belum Jelas
 
 * Jangan mengarang perilaku produk yang tidak tertulis di file konteks.
-* Jika ada kebutuhan yang masih menunggu tim lain (misalnya aset `.glb` dari **3D Designer** di `frontend/public/models/`), gunakan *placeholder* prosedural (`CropInstances.tsx`) tanpa memblokir jalur utama.
+* Jika ada ketergantungan lintas tim (misalnya optimasi ukuran `cabai_rawit.glb` `< 1 MB` atau integrasi loader `.glb` di `CropInstances.tsx`), tetap gunakan *placeholder* prosedural `THREE.InstancedMesh` tanpa memblokir jalur utama.
 * Jika ada kebutuhan yang hilang atau ambigu, catat sebagai *Open Question* di `context/progress_tracker.md` sebelum melanjutkan implementasi.
 
 ## File yang Dilindungi (*Protected Files*)
@@ -60,7 +60,7 @@ Jangan mengubah file berikut tanpa instruksi eksplisit:
 
 * `frontend/types/scene.ts` `[EXIST]` & `backend/schemas/scene.py` `[PLANNED]` — kontrak tunggal TypeScript ↔ Pydantic (ubah hanya bila kedua sisi diperbarui bersamaan atas persetujuan eksplisit).
 * `frontend/lib/fallback/demoFallbacks.ts` (serta seluruh `frontend/lib/fallback/*`) `[EXIST]` — 3 snapshot *fallback* JSON tervalidasi untuk ketahanan demo.
-* `frontend/middleware.ts` `[PLANNED]` — *middleware* proteksi rute Clerk (membiarkan `/` & `/sign-up` publik).
+* `frontend/middleware.ts` `[PLANNED]` — *middleware* proteksi rute Clerk (memproteksi `/dashboard`, `/dashboard/lahan`, `/dashboard/[farmId]`; membiarkan `/` & `/sign-up` publik).
 * `frontend/components/ui/*` `[PLANNED]` — komponen primitif hasil *generate* `shadcn/ui` (jika diinisialisasi).
 * `supabase/migrations/*`, `supabase/seed.sql`, & `supabase/reset_seed.sql` `[PLANNED]` — skema PostGIS, *composite FK*, indeks GiST, dan data dasar demo.
 * File internal pustaka pihak ketiga (`frontend/node_modules/`, Python `site-packages`, dll.).
@@ -81,7 +81,7 @@ Perbarui file konteks yang relevan serta `./SWIFT.md` setiap kali implementasi b
 2. Tidak ada invarian di `context/architecture.md` yang dilanggar:
    * Isolasi ketat `WHERE clerk_user_id` dan *composite FK* `(farm_id, clerk_user_id)` diterapkan di semua query Supabase dan cache *What-If* L0/L1/L2.
    * Tabel master (`soil_reference_grid`, `agronomy_rules`, `market_trends`) tetap *read-only* saat runtime.
-   * Tidak ada prediksi finansial (Rupiah, modal, profit, estimasi panen, jadwal tanam/HST, atau BEP) yang bocor ke *prompt*, skema, UI, maupun **Decision Brief PDF/MD**.
+   * Tidak ada prediksi finansial (Rupiah, modal, profit, estimasi panen, jadwal tanam/HST, atau BEP) yang bocor ke *prompt*, skema, UI, maupun **Decision Brief PDF**.
    * `suitability_score`, `risk_score`, dan ambang `warning_pin` (`45–69` medium, `70–100` high) dikunci secara deterministik.
    * Tidak ada dependensi berat `GDAL`/`Rasterio`/`GeoPandas` di dalam *container* produksi FastAPI.
 3. `context/progress_tracker.md` sudah diperbarui dengan progres terbaru, keputusan arsitektur baru, dan langkah berikutnya.

@@ -1,18 +1,18 @@
 # Architecture Context
 
-Versi 3.1 · 1 Januari 2027 · Disinkronkan dengan implementasi aktual `frontend/`
+Versi 3.2 · 2 Januari 2027 · Disinkronkan dengan implementasi aktual `frontend/` (termasuk pull `feat/beranda`)
 
 ## Stack
 
 | Layer | Technology | Role | Status |
 | --- | --- | --- | --- |
-| Framework | Next.js 16.5 (App Router) + React 19 + TypeScript (`.tsx`) | Landing page (`/`), auth split layout (`/sign-in`, `/sign-up`), Stage 1 setup & multi-lahan (`/dashboard`), Stage 2 workspace 3D (`/dashboard/[farmId]`), & klien SSE `fetch` | `[EXIST]` |
+| Framework | Next.js 16.5 (App Router) + React 19 + TypeScript (`.tsx`) | Landing page (`/`), auth split layout (`/sign-in`, `/sign-up`), Stage 1 setup lahan (`/dashboard`), Galeri Lahan Tersimpan (`/dashboard/lahan`), Stage 2 workspace 3D (`/dashboard/[farmId]`), & klien SSE `fetch` | `[EXIST]` |
 | Auth | Clerk *(target produksi)* / Cookie sesi lokal sementara (`petakin_session`) | Target: autentikasi riil (`login`/`logout`), `frontend/middleware.ts`, & verifikasi JWT (`sub` claim) di FastAPI (tanpa *guest bypass*). Saat ini `@clerk/nextjs` & `middleware.ts` belum terpasang di FE | `[PLANNED]` (Clerk) / `[EXIST]` (UI Auth) |
-| 2D Mapping | Leaflet (`leaflet` 1.9 + `react-leaflet` v5, `ssr: false`) | Geocoding alamat (`Nominatim` → `Photon` → referensi lokal), basemap Satelit/OSM, & poligon 4 titik cembung sinkron 2 arah dengan 4 input koordinat | `[EXIST]` |
+| 2D Mapping | Leaflet native (`leaflet` 1.9, `L.map()`, `ssr: false`) | Geocoding alamat (`Nominatim` → `Photon` → referensi lokal), basemap Satelit/OSM, & poligon 4 titik cembung sinkron 2 arah dengan 4 input koordinat (migrasi dari `react-leaflet` demi kompatibilitas React 19 StrictMode & Next.js 16) | `[EXIST]` |
 | UI & Styling | Tailwind CSS v4 (`@tailwindcss/turbopack`), Lucide React, `lenis` | Desain *Light Mode* hijau-krem organik (`globals.css`), *smooth scroll* (`Lenis`), komponen kustom responsif (`shadcn/ui` belum diinisialisasi) | `[EXIST]` |
-| Client State | Zustand 5 (`useFarmStore`) | State atomik daftar `farms`, `activeFarmId`, `selectedZoneId`, `baseSceneByFarm`, `activeSceneByFarm`, `whatIfHistoryByFarm`, cache L0 *What-If*, `swapZoneAlternative()`, & `resetStore()` | `[EXIST]` |
-| 3D Rendering | Three.js 0.188 + `@react-three/fiber` v9 + `@react-three/drei` v10 | Diorama 3D *low-poly* bervolume (*flat-shaded triangular mesh*, 4 pita dinding tanah bertekstur *grain*, tutup bawah, *Depth Control*, *Soil Layer Toggle*), `InstancedMesh` tanaman (siap slot `.glb`), 4 layer spasial, preset kamera, kompas, & proyeksi label/pin risiko | `[EXIST]` |
-| PDF & Report Export | `@react-pdf/renderer` v4 | Ekspor **Decision Brief** PDF A4 Portrait 2 halaman *light mode* dengan *snapshot* WebGL *on-demand* (tanpa blok tanda tangan) + ekspor Markdown (`.md`) | `[EXIST]` |
+| Client State | Zustand 5 (`useFarmStore`) | State atomik daftar `farms`, `activeFarmId`, `selectedZoneId`, `baseSceneByFarm`, `activeSceneByFarm`, `snapshotsByFarm`, `whatIfHistoryByFarm`, cache L0 *What-If*, `swapZoneAlternative()`, & `resetStore()` | `[EXIST]` |
+| 3D Rendering | Three.js 0.188 + `@react-three/fiber` v9 + `@react-three/drei` v10 | Diorama 3D *low-poly* bervolume (*flat-shaded triangular mesh*, 4 pita dinding tanah bertekstur *grain*, tutup bawah, *Depth Control*, *Soil Layer Toggle*), `InstancedMesh` tanaman prosedural (4 file `.glb` sudah `[EXIST]` di `public/models/`, belum dimuat), 4 layer spasial, preset kamera, kompas, & *snapshot* WebGL `1200×480` | `[EXIST]` |
+| PDF & Report Export | `@react-pdf/renderer` v4 | Ekspor **Decision Brief** PDF A4 Portrait 2 halaman *light mode* dengan logo vektor (`PetakPdfLogoMark`) & *snapshot* WebGL *on-demand* interaktif (tanpa blok tanda tangan; ekspor `.md` dihapus dari UI) | `[EXIST]` |
 | Backend API | FastAPI (Python — *Zero-GDAL* runtime) | Endpoint REST terproteksi, verifikasi JWT Clerk, proxy Open-Meteo Elevation (`httpx`), & SSE streaming (`StreamingResponse`, `text/event-stream`) | `[PLANNED]` |
 | Agentic AI | LangGraph / LangChain + Google Gemini API | Dua graf terikat (`analyze_graph.py` & `what_if_graph.py`), parallel data fetching, 3-layer input guardrail, & structured JSON output | `[PLANNED]` |
 | Validation | Pydantic (Backend) + TypeScript Interfaces (`frontend/types/scene.ts`) | Kontrak tunggal untuk `FarmRecord`, `SceneResponse`, `ScenePatch`, `ZoneState`, `CropOption`, dan `WarningPin` | `[EXIST]` (FE) / `[PLANNED]` (BE) |
@@ -25,16 +25,18 @@ Versi 3.1 · 1 Januari 2027 · Disinkronkan dengan implementasi aktual `frontend
 
 - `frontend/app/page.tsx` `[EXIST]` — Landing page produk (hero, cara kerja, keunggulan, `InteractiveLandPreview`, pengguna, kontak) dengan `SmoothScrollProvider` (`lenis`)
 - `frontend/app/(auth)/sign-in/page.tsx` & `sign-up/page.tsx` `[EXIST]` — Halaman masuk & daftar menggunakan `frontend/components/auth/AuthSplitLayout.tsx` (saat ini menulis cookie lokal `petakin_session=active`; siap diganti komponen Clerk di `/sign-in`)
-- `frontend/middleware.ts` `[PLANNED]` — Middleware proteksi rute Clerk untuk `/dashboard` & `/dashboard/[farmId]` (membiarkan `/` dan `/sign-up` tetap publik)
-- `frontend/app/dashboard/page.tsx` `[EXIST]` — Stage 1 (`FarmSetupStage1`): daftar multi-lahan (maks. 5 lahan/akun, diawali `farm_demo_01` *seeded*), form tambah lahan baru, geocoding alamat, 4 input koordinat sinkron 2 arah, 9 variasi `GridLayout`, pemilihan komoditas, & profil tanah otomatis
-- `frontend/app/dashboard/[farmId]/page.tsx` `[EXIST]` — Stage 2 (`FarmWorkspaceStage2`): ruang kerja 3D bervolume, 4 layer spasial, kontrol kamera glassmorphic, *Analyze & Plan*, panel *Analisis Zona*, panel slide **PANDU**, & modal *Decision Brief*
-- `frontend/components/map/FarmPolygonMap.tsx` `[EXIST]` — Peta 2D Leaflet (`ssr: false`) dengan toggle Satelit/OSM, 4 *vertex marker* geser, validasi `isConvexQuad`, & badge zona
-- `frontend/components/scene/TerrainDiorama3D.tsx` & `CropInstances.tsx` `[EXIST]` — Generator 3D *low-poly* bervolume R3F, 4 strata dinding tanah, tutup bawah, `InstancedMesh` tanaman (dengan `CROP_GLB_SLOTS` untuk `/models/*.glb`), proyeksi label/pin, kompas, & *snapshot* WebGL *on-demand*
+- `frontend/middleware.ts` `[PLANNED]` — Middleware proteksi rute Clerk untuk `/dashboard`, `/dashboard/lahan`, & `/dashboard/[farmId]` (membiarkan `/` dan `/sign-up` tetap publik)
+- `frontend/app/dashboard/page.tsx` `[EXIST]` — Stage 1 (`FarmSetupStage1`): form tambah lahan baru, geocoding alamat, 4 input koordinat sinkron 2 arah, 9 variasi `GridLayout`, pemilihan komoditas, profil tanah otomatis, & dropdown ringkas lahan tersimpan (maks. 5 lahan/akun, diawali `farm_demo_01` *seeded*)
+- `frontend/app/dashboard/lahan/page.tsx` `[EXIST]` — Galeri Lahan Tersimpan (`SavedFarmsPage` + `FarmMiniDioramaPreview`): 5 slot kartu lahan dengan pratinjau diorama 3D (cuplikan WebGL asli atau fallback SVG isometrik 4 strata), indikator kuota `X/5`, metrik ringkas, & hapus lahan non-seeded
+- `frontend/app/dashboard/[farmId]/page.tsx` `[EXIST]` — Stage 2 (`FarmWorkspaceStage2`): ruang kerja 3D bervolume, 4 layer spasial, kontrol kamera glassmorphic, *Analyze & Plan*, mode *Ambil Ulang Foto 3D*, panel *Analisis Zona*, panel slide **PANDU**, & modal *Decision Brief*
+- `frontend/components/map/FarmPolygonMap.tsx` `[EXIST]` — Peta 2D **Leaflet native (`L.map()`, `ssr: false`)** dengan toggle Satelit/OSM, 4 *vertex marker* geser, validasi `isConvexQuad`, & badge zona
+- `frontend/components/scene/TerrainDiorama3D.tsx` & `CropInstances.tsx` `[EXIST]` — Generator 3D *low-poly* bervolume R3F, 4 strata dinding tanah, tutup bawah, `InstancedMesh` tanaman prosedural (4 file `.glb` sudah `[EXIST]` di `frontend/public/models/`, belum dimuat ke renderer), proyeksi label/pin, kompas, & *snapshot* WebGL off-screen `1200×480` berlatar gradien
 - `frontend/components/panels/ZoneInspectorPanel.tsx` & `WhatIfSimulatorPanel.tsx` `[EXIST]` — Panel *Analisis Zona* (gauge kesesuaian/risiko, profil tanah, tukar alternatif lokal) dan panel chat **PANDU** (*Quick Prompts* dinamis, badge cache L0/L1, tombol *Ulangi* & *Reset*, kartu penolakan guardrail, & `alternative_recommendations`)
-- `frontend/components/brief/DecisionBriefModal.tsx` & `DecisionBriefDocument.tsx` `[EXIST]` — Modal pratinjau + generator PDF A4 Portrait 2 halaman (`@react-pdf/renderer`) + ekspor Markdown (`.md`)
+- `frontend/components/brief/DecisionBriefModal.tsx`, `DecisionBriefDocument.tsx`, & `PetakPdfLogoMark.tsx` `[EXIST]` — Modal pratinjau + generator PDF A4 Portrait 2 halaman (`@react-pdf/renderer`) dengan logo vektor resmi Petak.in (khusus PDF; ekspor `.md` dihapus dari UI)
+- `frontend/public/models/` `[EXIST]` — 4 aset `.glb` (`padi.glb` 125 KB, `jagung.glb` 273 KB, `tomat.glb` 765 KB, `cabai_rawit.glb` 1,51 MB — perlu optimasi `< 1 MB` & integrasi loader)
 - `frontend/components/ui/` `[PLANNED]` — Direktori primitif `shadcn/ui` jika kelak diinisialisasi (*Protected*)
 - `frontend/types/scene.ts` & `brief.ts` `[EXIST]` — Kontrak TypeScript klien (sumber sinkronisasi dengan `backend/schemas/scene.py`)
-- `frontend/store/useFarmStore.ts` `[EXIST]` — Zustand store (`useFarmStore`) mengelola `farms`, `activeSceneByFarm`, `baseSceneByFarm`, `whatIfHistoryByFarm`, cache L0 `whatIfCacheL0`, `swapZoneAlternative()`, & `resetStore()`
+- `frontend/store/useFarmStore.ts` `[EXIST]` — Zustand store (`useFarmStore`) mengelola `farms`, `activeSceneByFarm`, `baseSceneByFarm`, `snapshotsByFarm`, `whatIfHistoryByFarm`, cache L0 `whatIfCacheL0`, `swapZoneAlternative()`, & `resetStore()`
 - `frontend/lib/api/farms.ts` & `agent.ts` `[EXIST]` — Klien REST (`POST/DELETE /api/v1/farms`), klien SSE `fetch()` POST (`ReadableStream`), plus mode simulasi deterministik lokal (skoring, guardrail klien, `LOCAL_SOIL_REFERENCE_GRID`, Open-Meteo Elevation, Nominatim/Photon) saat `NEXT_PUBLIC_API_BASE_URL` belum dikonfigurasi
 - `frontend/lib/geo/polygon.ts` & `terrain3d.ts` `[EXIST]` — Utilitas geometri quad, subdivisi 9 layout, transformasi `geoQuadToWorldQuad` (`Y-up`), & builder geometri 3D
 - `frontend/lib/fallback/demoFallbacks.ts` `[EXIST]` — 3 snapshot *fallback* JSON tervalidasi (`FALLBACK_ANALYZE_SCENE`, `FALLBACK_WHATIF_SWAP_JAGUNG`, `FALLBACK_WHATIF_KEMARAU`) (*Protected*)
@@ -59,7 +61,7 @@ Versi 3.1 · 1 Januari 2027 · Disinkronkan dengan implementasi aktual `frontend
   - `market_trends`: `id`, `commodity` (FK → `agronomy_rules`), `price_trend` (`naik`/`stabil`/`turun`), `demand_level` (`rendah`/`sedang`/`tinggi`), `reference_period`, `notes`, `is_active`, `dataset_version`, `updated_at`
   - `what_if_cache`: `id`, `clerk_user_id`, `farm_id` (composite FK → `farms(id, clerk_user_id)`), `cache_key` (SHA-256), `cache_tier` (`l1_exact`/`l2_intent`), `normalized_prompt`, `quick_prompt_id`, `base_state_hash`, `intent_signature`, `dataset_version`, `scene_patch_json`, `hit_count`, `created_at`, `last_used_at`
   - `saved_scenarios` *(opsional)*: `id`, `clerk_user_id`, `farm_id` (composite FK), `scenario_name`, `scene_state_json`, `created_at`
-- **Client Ephemeral State (`useFarmStore` Zustand — `[EXIST]`):** Daftar `farms`, `activeSceneByFarm`, `baseSceneByFarm`, `whatIfHistoryByFarm`, cache L0 `whatIfCacheL0` (wajib di-reset via `resetStore()` saat logout atau pergantian `clerk_user_id`).
+- **Client Ephemeral State (`useFarmStore` Zustand — `[EXIST]`):** Daftar `farms`, `activeSceneByFarm`, `baseSceneByFarm`, `snapshotsByFarm` (cuplikan 3D WebGL per lahan untuk galeri `/dashboard/lahan`), `whatIfHistoryByFarm`, cache L0 `whatIfCacheL0` (wajib di-reset via `resetStore()` saat logout atau pergantian `clerk_user_id`).
 - **Catatan:** `postgis_raster` tidak digunakan pada Supabase managed. `seasonal_context` disimpan sebagai fixture Python *read-only* di MVP.
 
 ## Auth and Access Model

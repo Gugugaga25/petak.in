@@ -1,8 +1,8 @@
 # SWIFT.md — Peta Struktur Repositori `petak.in`
 
 > **Proyek:** petak.in (*Spatial Decision Intelligence* — 3D Volumetric Low-Poly Terrain Diorama & Agentic AI Orchestrator / **PANDU**)  
-> **Tanggal Pembaruan:** 1 Januari 2027  
-> **Status Terkini:** Implementasi **Frontend (`frontend/`)** sudah sangat matang mencakup Landing Page (`/`), Auth UI (`/sign-in`, `/sign-up`), Stage 1 Setup & Multi-Lahan (`/dashboard` — Leaflet 4 titik sinkron koordinat + 9 layout zona), Stage 2 Ruang Kerja 3D Bervolume (`/dashboard/[farmId]` — R3F + Analisis Zona + Chat Slide **PANDU**), serta Ekspor *Decision Brief* PDF & Markdown. Folder `backend/`, `supabase/`, `scripts/`, integrasi Clerk (`middleware.ts`), dan aset 3D `.glb` (`frontend/public/models/`) masih `[PLANNED]`.
+> **Tanggal Pembaruan:** 2 Januari 2027  
+> **Status Terkini:** Implementasi **Frontend (`frontend/`)** sudah sangat matang mencakup Landing Page (`/`), Auth UI (`/sign-in`, `/sign-up`), Stage 1 Setup & Batas Lahan (`/dashboard` — Leaflet native 4 titik sinkron koordinat + 9 layout zona), Galeri Lahan Tersimpan (`/dashboard/lahan` — 5 slot kartu + pratinjau diorama 3D), Stage 2 Ruang Kerja 3D Bervolume (`/dashboard/[farmId]` — R3F + Analisis Zona + Chat Slide **PANDU**), serta Ekspor *Decision Brief* PDF A4 2 halaman dengan logo vektor & fitur ambil ulang foto 3D. Ke-4 aset 3D `.glb` (`frontend/public/models/`) kini sudah `[EXIST]` (menunggu optimasi `cabai_rawit.glb` `< 1 MB` dan integrasi loader di `CropInstances.tsx`). Folder `backend/`, `supabase/`, `scripts/`, dan integrasi Clerk (`middleware.ts`) masih `[PLANNED]`.
 
 ---
 
@@ -24,7 +24,7 @@ petak.in/                                    [EXIST] Root repositori monorepo
 │   ├── code_standards.md                    [EXIST] Konvensi TypeScript, Next.js, R3F, FastAPI Zero-GDAL, LangGraph, Git, & env vars
 │   ├── ai_workflow_rules.md                 [EXIST] Alur kerja spec-driven, GitHub Flow, aturan commit agent, & daftar Protected Files
 │   ├── ui_context.md                        [EXIST] Token tema Light Mode aktual, tipografi Plus Jakarta Sans + Geist Mono, & tata letak
-│   └── progress_tracker.md                  [EXIST] Status fase, roadmap Fase 1–4, decision log, & open questions (1 Jan 2027)
+│   └── progress_tracker.md                  [EXIST] Status fase, roadmap Fase 1–4, decision log, & open questions (2 Jan 2027)
 │
 ├── frontend/                                [EXIST] Aplikasi web Next.js 16.5 + React 19 + TypeScript + Tailwind v4
 │   ├── app/                                 [EXIST] Next.js App Router
@@ -36,7 +36,8 @@ petak.in/                                    [EXIST] Root repositori monorepo
 │   │   │   ├── sign-in/page.tsx             [EXIST] Halaman masuk (AuthSplitLayout mode login; target integrasi Clerk)
 │   │   │   └── sign-up/page.tsx             [EXIST] Halaman daftar UI-only mockup (AuthSplitLayout mode register)
 │   │   └── dashboard/                       [EXIST] Ruang kerja multi-lahan & 3D
-│   │       ├── page.tsx                     [EXIST] Stage 1: daftar multi-lahan (maks. 5) + setup peta Leaflet & poligon 4 titik
+│   │       ├── page.tsx                     [EXIST] Stage 1: setup peta Leaflet native, poligon 4 titik, & dropdown lahan tersimpan
+│   │       ├── lahan/page.tsx               [EXIST] Galeri Lahan Tersimpan: 5 slot kartu dengan pratinjau diorama 3D & kuota
 │   │       └── [farmId]/page.tsx            [EXIST] Stage 2: ruang kerja 3D bervolume, Analisis Zona, PANDU, & Decision Brief
 │   ├── components/                          [EXIST] Komponen UI & visualisasi terpisah berdasarkan tanggung jawab
 │   │   ├── InteractiveLandPreview.tsx       [EXIST] Pratinjau lahan interaktif pada landing page (catatan: Z-D masih Kedelai)
@@ -44,28 +45,31 @@ petak.in/                                    [EXIST] Root repositori monorepo
 │   │   ├── SmoothScrollProvider.tsx         [EXIST] Provider smooth scroll (Lenis)
 │   │   ├── auth/                            [EXIST] Komponen autentikasi
 │   │   │   └── AuthSplitLayout.tsx          [EXIST] Split layout login/register (saat ini cookie lokal petakin_session)
-│   │   ├── brief/                           [EXIST] Ekspor Decision Brief PDF & Markdown
+│   │   ├── brief/                           [EXIST] Ekspor Decision Brief PDF (A4 Portrait 2 halaman)
 │   │   │   ├── DecisionBriefDocument.tsx    [EXIST] Template PDF A4 Portrait 2 halaman light mode (@react-pdf/renderer)
-│   │   │   └── DecisionBriefModal.tsx       [EXIST] Modal pratinjau metrik, snapshot 3D, & unduh PDF / Markdown (.md)
-│   │   ├── dashboard/                       [EXIST] Orkestrator halaman Stage 1 & Stage 2
+│   │   │   ├── DecisionBriefModal.tsx       [EXIST] Modal pratinjau metrik, ambil ulang foto 3D, & unduh PDF
+│   │   │   └── PetakPdfLogoMark.tsx         [EXIST] Logo vektor daun Petak.in (<Svg>/<Path> @react-pdf/renderer)
+│   │   ├── dashboard/                       [EXIST] Orkestrator Stage 1, Galeri Lahan Tersimpan, & Stage 2
 │   │   │   ├── FarmSetupStage1.tsx          [EXIST] Setup lahan: kuota 5 lahan, geocoding, 4 input koordinat 2 arah, 9 layout zona
-│   │   │   └── FarmWorkspaceStage2.tsx      [EXIST] Ruang kerja 3D: 4 layer spasial, kontrol glassmorphic, Analyze, & slide PANDU
+│   │   │   ├── SavedFarmsPage.tsx           [EXIST] Galeri 5 slot kartu lahan tersimpan, indikator kuota, & hapus lahan non-seeded
+│   │   │   ├── FarmMiniDioramaPreview.tsx   [EXIST] Pratinjau 3D kartu lahan (cuplikan WebGL atau fallback SVG isometrik 4 strata)
+│   │   │   └── FarmWorkspaceStage2.tsx      [EXIST] Ruang kerja 3D: 4 layer spasial, kontrol glassmorphic, Analyze, mode foto 3D, & PANDU
 │   │   ├── icons/                           [EXIST] Ilustrasi ikon kustom
 │   │   │   └── CropBadgeIcon.tsx            [EXIST] Ikon SVG 4 komoditas resmi (Padi, Cabai Rawit, Jagung, Tomat) + Kosong
-│   │   ├── map/                             [EXIST] Peta 2D Leaflet (client-only, ssr: false)
-│   │   │   └── FarmPolygonMap.tsx           [EXIST] Basemap Satelit/OSM, 4 vertex geser, validasi isConvexQuad, & badge zona
+│   │   ├── map/                             [EXIST] Peta 2D Leaflet native (client-only, ssr: false)
+│   │   │   └── FarmPolygonMap.tsx           [EXIST] Leaflet native L.map(), basemap Satelit/OSM, 4 vertex geser, isConvexQuad, & badge zona
 │   │   ├── panels/                          [EXIST] Panel inspeksi zona & simulasi What-If
 │   │   │   ├── ZoneInspectorPanel.tsx       [EXIST] Panel "Analisis Zona": gauge kesesuaian/risiko, profil tanah, tukar alternatif
 │   │   │   └── WhatIfSimulatorPanel.tsx     [EXIST] Panel chat PANDU: Quick Prompts dinamis, badge cache L0/L1, guardrail, alternatif
 │   │   ├── scene/                           [EXIST] Visualisasi 3D React Three Fiber (R3F)
-│   │   │   ├── TerrainDiorama3D.tsx         [EXIST] Mesh terrain low-poly bervolume, 4 strata tanah, kamera preset, snapshot WebGL
-│   │   │   └── CropInstances.tsx            [EXIST] InstancedMesh tanaman prosedural low-poly + CROP_GLB_SLOTS untuk /models/*.glb
+│   │   │   ├── TerrainDiorama3D.tsx         [EXIST] Mesh terrain low-poly bervolume, 4 strata tanah, kamera preset, snapshot WebGL 1200x480
+│   │   │   └── CropInstances.tsx            [EXIST] InstancedMesh tanaman prosedural low-poly (CROP_GLB_SLOTS belum memuat .glb)
 │   │   └── ui/                              [PLANNED] Komponen primitif shadcn/ui jika diinisialisasi (Protected)
 │   ├── types/                               [EXIST] Kontrak tipe TypeScript sisi klien
 │   │   ├── scene.ts                         [EXIST] Kontrak SceneState, ScenePatch, FarmRecord, 9 GridLayout, CROP_COLORS (Protected)
-│   │   └── brief.ts                         [EXIST] Tipe payload, kalkulasi metrik, & generator Markdown Decision Brief
+│   │   └── brief.ts                         [EXIST] Tipe payload & kalkulasi metrik Decision Brief (helper .md legacy masih tersisa)
 │   ├── store/                               [EXIST] Manajemen state klien (Zustand 5)
-│   │   └── useFarmStore.ts                  [EXIST] Store farms, activeSceneByFarm, cache L0 whatIfCacheL0, swap, & resetStore()
+│   │   └── useFarmStore.ts                  [EXIST] Store farms, activeSceneByFarm, snapshotsByFarm, cache L0, swap, & resetStore()
 │   ├── lib/                                 [EXIST] Klien API, utilitas geometri, & fallback demo
 │   │   ├── api/                             [EXIST] Klien HTTP/SSE + simulasi deterministik lokal
 │   │   │   ├── farms.ts                     [EXIST] CRUD farms API, geocoding Nominatim/Photon, Open-Meteo, & profil tanah lokal
@@ -76,8 +80,8 @@ petak.in/                                    [EXIST] Root repositori monorepo
 │   │   └── fallback/                        [EXIST] Snapshot fallback JSON tervalidasi (Protected)
 │   │       └── demoFallbacks.ts             [EXIST] 3 snapshot fallback (FALLBACK_ANALYZE_SCENE, SWAP_JAGUNG, KEMARAU)
 │   ├── public/                              [EXIST] Aset statis gambar & SVG (1.png, 2.png, padi.jpg, terrain-isometric.png, logo)
-│   │   └── models/                          [PLANNED] Aset .glb low-poly (padi.glb, cabai_rawit.glb, jagung.glb, tomat.glb)
-│   ├── middleware.ts                        [PLANNED] Clerk auth middleware (Protected; / dan /sign-up tetap publik)
+│   │   └── models/                          [EXIST] Aset .glb low-poly (padi 125KB, jagung 273KB, tomat 765KB, cabai_rawit 1.51MB*)
+│   ├── middleware.ts                        [PLANNED] Clerk auth middleware (Protected; proteksi /dashboard*, / & /sign-up publik)
 │   ├── components.json                      [PLANNED] Konfigurasi shadcn/ui (opsional, belum diinisialisasi)
 │   ├── AGENTS.md                            [EXIST] Aturan agent auto-generated Next.js 16
 │   ├── README.md                            [EXIST] README frontend
@@ -113,12 +117,12 @@ petak.in/                                    [EXIST] Root repositori monorepo
 | Path | Layer / Peran | Teknologi Utama | Status & Catatan Kepemilikan |
 | --- | --- | --- | --- |
 | `frontend/app/` & `frontend/middleware.ts` | Shell aplikasi, landing, auth UI, Stage 1/2 routing, & proteksi sesi | Next.js 16.5 (App Router), React 19, TypeScript, Lenis, *(Clerk `[PLANNED]`)* | `app/` `[EXIST]`; `middleware.ts` `[PLANNED]` (*Protected*) |
-| `frontend/components/dashboard/` & `auth/` | Orkestrator Stage 1 (`FarmSetupStage1`), Stage 2 (`FarmWorkspaceStage2`), & `AuthSplitLayout` | React 19, Tailwind CSS v4, Lucide React | `[EXIST]` — Tim Frontend |
-| `frontend/components/map/` | Peta 2D Leaflet poligon 4 titik & basemap Satelit/OSM | `leaflet` 1.9, `react-leaflet` v5 (`ssr: false`) | `[EXIST]` — Tim Frontend (client-only) |
-| `frontend/components/scene/` & `lib/geo/` | 3D *Low-Poly Volumetric Diorama*, 4 strata tanah, & `InstancedMesh` | Three.js 0.188, R3F v9, `@react-three/drei` v10 | `[EXIST]` — Tim Frontend; aset `.glb` (`public/models/`) `[PLANNED]` dari Tim 3D Designer |
+| `frontend/components/dashboard/` & `auth/` | Orkestrator Stage 1 (`FarmSetupStage1`), Galeri Lahan (`SavedFarmsPage`, `FarmMiniDioramaPreview`), Stage 2 (`FarmWorkspaceStage2`), & `AuthSplitLayout` | React 19, Tailwind CSS v4, Lucide React | `[EXIST]` — Tim Frontend |
+| `frontend/components/map/` | Peta 2D Leaflet native poligon 4 titik & basemap Satelit/OSM | `leaflet` 1.9 native (`L.map()`, `ssr: false`) | `[EXIST]` — Tim Frontend (client-only; tidak lagi memakai `react-leaflet`) |
+| `frontend/components/scene/` & `lib/geo/` | 3D *Low-Poly Volumetric Diorama*, 4 strata tanah, & `InstancedMesh` | Three.js 0.188, R3F v9, `@react-three/drei` v10 | `[EXIST]` — Tim Frontend; 4 aset `.glb` (`public/models/`) `[EXIST]` namun belum dimuat di `CropInstances.tsx` |
 | `frontend/components/panels/` & `icons/` | Panel *Analisis Zona*, chat slide **PANDU**, & ilustrasi komoditas SVG | Tailwind CSS v4, Lucide React, SVG kustom | `[EXIST]` — Tim Frontend |
-| `frontend/components/brief/` | Ekspor *Decision Brief* PDF (A4 Portrait, 2 halaman) & Markdown (`.md`) | `@react-pdf/renderer` v4 | `[EXIST]` — Tim Frontend; palet *light mode* terkunci, tanpa blok tanda tangan |
-| `frontend/store/` & `frontend/lib/` | State klien (`useFarmStore`), cache L0, klien REST/SSE `fetch()`, & fallback demo | Zustand 5, Fetch `ReadableStream`, fallback TS/JSON | `[EXIST]` — Tim Frontend; `lib/fallback/*` termasuk *Protected File* |
+| `frontend/components/brief/` | Ekspor *Decision Brief* PDF (A4 Portrait, 2 halaman) & logo vektor (`PetakPdfLogoMark`) | `@react-pdf/renderer` v4 | `[EXIST]` — Tim Frontend; palet *light mode* terkunci, khusus PDF (tanpa `.md` di UI & tanpa blok tanda tangan) |
+| `frontend/store/` & `frontend/lib/` | State klien (`useFarmStore` + `snapshotsByFarm`), cache L0, klien REST/SSE `fetch()`, & fallback demo | Zustand 5, Fetch `ReadableStream`, fallback TS/JSON | `[EXIST]` — Tim Frontend; `lib/fallback/*` termasuk *Protected File* |
 | `frontend/types/` | Kontrak tipe data sisi klien (`scene.ts`, `brief.ts`) | TypeScript (`strict: true`) | `[EXIST]` — Sinkron ketat dengan `backend/schemas/scene.py` (*Protected*) |
 | `backend/api/` | Endpoint REST terproteksi, verifikasi JWT Clerk, proxy Open-Meteo, & SSE stream | FastAPI, `httpx`, Clerk JWKS | `[PLANNED]` — Tim Backend |
 | `backend/agent/` | Orkestrasi AI (`analyze_graph.py`, `what_if_graph.py`) | LangGraph, LangChain, Google Gemini API | `[PLANNED]` — Tim AI / Backend (*stateless* antar-user & antar-lahan) |
@@ -183,13 +187,13 @@ Sesuai [context/ai_workflow_rules.md](context/ai_workflow_rules.md), file/direkt
 
 ---
 
-## 5. Catatan Audit Terbaru (1 Januari 2027)
+## 5. Catatan Audit Terbaru (2 Januari 2027)
 
-- **Frontend sudah lengkap secara fungsional (mode FE-only deterministik):** Landing page, Auth UI, Stage 1 (`/dashboard`), Stage 2 (`/dashboard/[farmId]`), panel *Analisis Zona*, asisten **PANDU**, dan ekspor *Decision Brief* PDF + Markdown sudah `[EXIST]`.
+- **Frontend semakin lengkap (mode FE-only deterministik):** Landing page, Auth UI, Stage 1 (`/dashboard` — Leaflet native `L.map()`), Galeri Lahan Tersimpan (`/dashboard/lahan` — 5 slot kartu + `FarmMiniDioramaPreview`), Stage 2 (`/dashboard/[farmId]` + mode *Ambil Ulang Foto 3D*), panel *Analisis Zona*, asisten **PANDU**, dan ekspor *Decision Brief* PDF A4 2 halaman dengan logo vektor `PetakPdfLogoMark` sudah `[EXIST]`. Tombol unduh Markdown (`.md`) telah dihapus dari UI `DecisionBriefModal.tsx`.
+- **Aset 3D `.glb` sudah tersedia, namun belum terpasang & perlu optimasi ukuran:** Ke-4 file di `frontend/public/models/` sudah `[EXIST]` (`padi.glb` ~125 KB, `jagung.glb` ~273 KB, `tomat.glb` ~765 KB, `cabai_rawit.glb` ~1,51 MB). **`cabai_rawit.glb` melebihi target optimasi `< 1 MB`** (perlu kompresi Draco/decimate), dan `CropInstances.tsx` masih merender geometri prosedural `THREE.InstancedMesh` (belum memuat `.glb`).
 - **Backend & Database masih `[PLANNED]`:** Seluruh isi `backend/`, `supabase/`, dan `scripts/` belum dibuat; kontrak Pydantic & REST/SSE di [context/architecture.md](context/architecture.md) v1.2 telah disinkronkan dengan payload aktual `frontend/` agar siap langsung diimplementasikan tanpa error `422`.
-- **Autentikasi Clerk belum terpasang di Frontend:** `@clerk/nextjs` belum ada di `frontend/package.json` dan `frontend/middleware.ts` belum dibuat; saat ini `AuthSplitLayout.tsx` menggunakan cookie lokal sementara `petakin_session=active`.
-- **Aset 3D `.glb` belum ada:** `frontend/public/models/` masih `[PLANNED]`; `CropInstances.tsx` sementara merender geometri *low-poly* prosedural via `THREE.InstancedMesh` dengan `CROP_GLB_SLOTS` siap pakai.
-- **Temuan Guardrail Minor di Landing Page (Action Item Tim FE):** `frontend/components/InteractiveLandPreview.tsx` (baris 51–53) dan `frontend/app/globals.css` (baris 23 `--crop-kedelai`) masih mencantumkan `Kedelai` untuk `Z-D` alih-alih `Tomat`. Seluruh dashboard sudah 100% patuh terhadap 4 komoditas resmi MVP dan bebas prediksi finansial.
+- **Autentikasi Clerk & Kebersihan Logout (Action Item):** `@clerk/nextjs` belum ada di `frontend/package.json` dan `frontend/middleware.ts` belum dibuat (saat aktif, wajib memproteksi `/dashboard`, `/dashboard/lahan`, dan `/dashboard/[farmId]`). Tombol `Logout` di dropdown `FarmSetupStage1.tsx` juga perlu memanggil `resetStore()` seperti di `SavedFarmsPage.tsx` dan `FarmWorkspaceStage2.tsx`.
+- **Temuan Guardrail & Kebersihan Minor (Action Item Tim FE):** `frontend/components/InteractiveLandPreview.tsx` (baris 51–53) dan `frontend/app/globals.css` (baris 23 `--crop-kedelai`) masih mencantumkan `Kedelai` untuk `Z-D` alih-alih `Tomat`. Selain itu, `react-leaflet` masih tersisa di `frontend/package.json` (tidak lagi dipakai `FarmPolygonMap.tsx`) dan `buildDecisionBriefMarkdown` masih tersisa di `frontend/types/brief.ts`. Seluruh dashboard & PDF sudah 100% patuh guardrail.
 
 ---
 

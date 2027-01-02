@@ -1,6 +1,6 @@
 # Konteks UI (`context/ui_context.md`)
 
-Versi 3.1 · 1 Januari 2027 · Disinkronkan dengan implementasi desain final `frontend/` (`globals.css`, `layout.tsx`, & komponen dashboard)
+Versi 3.2 · 2 Januari 2027 · Disinkronkan dengan implementasi desain final `frontend/` (`globals.css`, `layout.tsx`, & komponen dashboard)
 
 > **Status Desain:** Desain visual final telah diterapkan oleh tim Frontend menggunakan tema **Light Mode hijau-krem organik** (`Plus Jakarta Sans` + `Geist Mono`, Tailwind CSS v4 kustom + Lucide React, tanpa `shadcn/ui`). Gaya 3D lahan (**low-poly volumetric diorama**) terkunci bersama kontrol glassmorphic ringan dan panel slide asisten **PANDU**.
 
@@ -71,18 +71,27 @@ Gunakan `tabular-nums` (dan `--font-mono` pada koordinat/revisi) untuk `suitabil
 * Menggunakan **AuthSplitLayout** (`frontend/components/auth/AuthSplitLayout.tsx`): panel kiri menampilkan kontur topografi SVG, proposisi nilai, & ilustrasi `/terrain-isometric.png`; panel kanan berisi toggle tab *Daftar Akun Baru* / *Masuk* dan formulir.
 * Target produksi: panel `/sign-in` menggunakan komponen `<SignIn />` Clerk tanpa tombol *guest*, sedangkan `/sign-up` tetap UI-only mockup.
 
-### 3. Stage 1 — Dashboard Multi-Lahan & Setup Batas Lahan (`/dashboard`)
-* Diimplementasikan terpadu dalam `FarmSetupStage1.tsx`:
-  * **Daftar Lahan Privat:** Menampilkan kartu lahan milik user (diawali `farm_demo_01` *seeded*), indikator kuota `X / 5 lahan`, tombol buka ruang kerja 3D (`/dashboard/[farmId]`), dan tombol hapus lahan.
+### 3. Stage 1 — Setup Batas Lahan (`/dashboard`)
+* Diimplementasikan dalam `FarmSetupStage1.tsx`:
+  * **Header & Menu Akun:** Tombol cepat `Isi Data Demo` dan dropdown menu akun kanan atas berisi pratinjau daftar lahan tersimpan (`X/5`), tautan ke `/dashboard/lahan` (*Lihat Semua Lahan (5 Slot)*), dan tombol `Logout`.
   * **Form Setup Lahan Baru:** Input Nama Lahan, pencarian Alamat (*geocoding* + deteksi GPS opsional), serta **4 input koordinat titik sudut** yang tersinkronisasi 2 arah dengan poligon Leaflet.
-  * **Peta 2D Leaflet (`FarmPolygonMap`, `ssr: false`):** Toggle basemap Satelit / Street, 4 *vertex marker* geser, kontrol zoom/fit/reset/pindah ke tengah peta, serta badge ringkas tiap zona.
+  * **Peta 2D Leaflet Native (`FarmPolygonMap`, `ssr: false`):** Toggle basemap Satelit / Peta Jalan OSM, 4 *vertex marker* geser, kontrol zoom/fit/reset/pindah ke tengah peta, serta badge ringkas tiap zona.
   * **Konfigurasi Zona & Komoditas:** Pemilih jumlah zona (`1–4`), **9 *template* layout zona** dengan pratinjau SVG (`1x1`, `1x2`, `2x1`, `1x3`, `3x1`, `1l2r`, `2x2`, `1x4`, `4x1`), mode `manual` (1–4 komoditas) / `auto_suggest`, dan ringkasan profil tanah otomatis (*read-only*).
 
-### 4. Stage 2 — Ruang Kerja 3D Diorama Bervolume (`/dashboard/[farmId]`)
+### 4. Galeri Lahan Tersimpan (`/dashboard/lahan`)
+* Diimplementasikan dalam `SavedFarmsPage.tsx` + `FarmMiniDioramaPreview.tsx`:
+  * **Header & Indikator Kuota 5 Slot:** Bar visual 5 segmen slot terpakai (`X/5`) dan tombol CTA `+ Tambah Lahan Baru` menuju `/dashboard` (nonaktif saat kuota `5/5` penuh).
+  * **Grid 5 Kartu Slot (`grid-cols-1 md:grid-cols-2 xl:grid-cols-3`):** Menampilkan kartu lahan terisi dan kartu slot kosong bertanda garis putus-putus hingga total 5 slot.
+  * **Pratinjau 3D Kartu (`FarmMiniDioramaPreview`):** Menampilkan cuplikan WebGL asli (`snapshotsByFarm`) jika lahan sudah pernah dibuka/dianalisis di Stage 2, atau diorama isometrik SVG bervolume 4 strata tanah yang dihitung dari poligon riil & 9 layout zona.
+  * **Metrik & Aksi Kartu:** Luas (Ha), rentang elevasi (mdpl), kesesuaian/lereng, badge komoditas (`CropBadgeIcon`), badge risiko, tombol `Buka Ruang Kerja 3D`, serta hapus lahan non-seeded dengan konfirmasi 2 langkah.
+
+### 5. Stage 2 — Ruang Kerja 3D Diorama Bervolume (`/dashboard/[farmId]`)
 * Diimplementasikan dalam `FarmWorkspaceStage2.tsx` dengan tata letak 2 kolom + kolom ke-3 slide (*PANDU*):
+  * **Header Minimalis:** Logo Petak.in dan menu akun kanan atas berisi tautan ke **Lahan Tersimpan (`/dashboard/lahan`)** dengan badge kuota `X/5`, **Setup Lahan Baru (`/dashboard`)**, dan **Logout** (`resetStore()`).
   * **Kolom Kiri — Viewport 3D (`TerrainDiorama3D`):**
     * Tab 4 layer spasial (*Komoditas*, *Elevasi*, *Kelembapan*, *Drainase*) + legenda warna dinamis.
-    * Kontrol glassmorphic: *Soil Layer Toggle*, slider *Depth Control*, preset kamera (*Reset*, *Isometrik*, *2D-like*), *Fullscreen*, kompas, dan tombol utama **`Analyze & Plan`** (berubah menjadi tombol bulat saat panel PANDU terbuka).
+    * Kontrol glassmorphic: *Soil Layer Toggle*, slider *Depth Control*, preset kamera (*Reset*, *Isometrik*, *2D-like*), *Fullscreen*, kompas, dan tombol utama **`Mulai Analisis`** (berubah menjadi tombol bulat saat panel PANDU terbuka).
+    * Banner mengambang mode **Ambil Ulang Foto 3D** (`isRetakingSnapshot`) saat user ingin memutar/zoom sudut kamera sebelum mengunduh PDF.
     * Blok terrain *low-poly* bervolume 4 strata + `InstancedMesh` tanaman + label/warning pin terproyeksi.
   * **Kolom Kanan — Panel *Analisis Zona* (`ZoneInspectorPanel`):**
     * Header hijau tua (`#2D5512`), selector cepat zona `A / B / C / D`, pill kategori risiko, dan popover ringkasan cuaca/pasar.
@@ -91,5 +100,5 @@ Gunakan `tabular-nums` (dan `--font-mono` pada koordinat/revisi) untuk `suitabil
     * Tombol pemicu bulat mengambang di sudut kanan bawah; saat dibuka menggeser halus tanpa merusak ukuran kanvas WebGL.
     * Berisi *Topik Cepat* (*Quick Prompts* dinamis), riwayat diskusi dengan badge cache & tombol *Ulangi*/*Reset*, kartu `Alternatif untuk <Zona>`, dan input chat bebas.
 
-### 5. Modal Ekspor *Decision Brief* (`DecisionBriefModal`)
-* Overlay terpusat menampilkan 4 kartu metrik ringkas (Luas, Kesesuaian rata-rata, Risiko rata-rata, Zona perlu perhatian), pratinjau *snapshot* 3D + tombol **`Ambil ulang`**, input judul & catatan tambahan, checkbox sertakan 3D & riwayat *What-If*, serta tombol **`Unduh PDF`** (`@react-pdf/renderer`, A4 Portrait 2 halaman) dan **`Unduh Markdown (.md)`** (tanpa blok tanda tangan).
+### 6. Modal Ekspor *Decision Brief* (`DecisionBriefModal`)
+* Overlay terpusat menampilkan 4 kartu metrik hijau pastel tegas (`#DFECD0` — Luas, Kesesuaian rata-rata, Risiko rata-rata, Perlu perhatian), pratinjau *snapshot* 3D `1200×480` + tombol **`Ambil ulang`** (membuka mode kamera 3D interaktif), input judul & catatan lapangan, checkbox sertakan 3D & riwayat simulasi, tabel perbandingan zona dengan header hijau gelap (`#2D5512`), serta tombol **`Unduh PDF`** (`@react-pdf/renderer`, A4 Portrait 2 halaman dengan logo vektor `PetakPdfLogoMark`, tanpa tombol `.md` dan tanpa blok tanda tangan).
